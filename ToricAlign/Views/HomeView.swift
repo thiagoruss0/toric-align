@@ -6,6 +6,7 @@ struct HomeView: View {
     @State private var showDemoFree = false
     @State private var demoCase: SurgicalCase? = nil
     @State private var importMessage: String? = nil
+    @State private var showingImporter = false
 
     var body: some View {
         NavigationStack {
@@ -55,6 +56,19 @@ struct HomeView: View {
                     } label: {
                         Image(systemName: "plus")
                     }
+                }
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        showingImporter = true
+                    } label: {
+                        Label("Importar", systemImage: "icloud.and.arrow.down")
+                    }
+                }
+            }
+            .fileImporter(isPresented: $showingImporter,
+                          allowedContentTypes: [.toricase, .json]) { result in
+                if case .success(let url) = result {
+                    handleIncomingFile(url)
                 }
             }
             .sheet(isPresented: $showingNewCase) {

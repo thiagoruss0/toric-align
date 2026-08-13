@@ -1,5 +1,4 @@
-build/
-build-device/
+build*/
 *.xcuserdatad/
 xcuserdata/
 DerivedData/

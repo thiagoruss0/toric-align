@@ -4,6 +4,9 @@ struct CaseDetailView: View {
     @EnvironmentObject var store: CaseStore
     let caseID: UUID
     @State private var exportURL: URL? = nil
+    @State private var exportDocument: ToricaseDocument? = nil
+    @State private var showingExporter = false
+    @State private var exportResultMessage: String? = nil
 
     private var surgicalCase: SurgicalCase? {
         store.cases.first { $0.id == caseID }
@@ -13,6 +16,14 @@ struct CaseDetailView: View {
         exportURL = try? CaseTransfer.exportURL(
             for: surgicalCase,
             image: store.referenceImage(for: surgicalCase))
+    }
+
+    private func startCloudExport(_ surgicalCase: SurgicalCase) {
+        guard let data = try? CaseTransfer.exportData(
+            for: surgicalCase,
+            image: store.referenceImage(for: surgicalCase)) else { return }
+        exportDocument = ToricaseDocument(data: data)
+        showingExporter = true
     }
 
     var body: some View {
@@ -78,18 +89,23 @@ struct CaseDetailView: View {
                 }
 
                 Section("Transferência entre iPhones") {
+                    Button {
+                        startCloudExport(surgicalCase)
+                    } label: {
+                        Label("Salvar no iCloud Drive", systemImage: "icloud.and.arrow.up")
+                    }
                     if let exportURL {
                         ShareLink(item: exportURL) {
-                            Label("Enviar por AirDrop", systemImage: "square.and.arrow.up")
+                            Label("Enviar (AirDrop, WhatsApp…)", systemImage: "square.and.arrow.up")
                         }
                     } else {
                         Button {
                             prepareExport(surgicalCase)
                         } label: {
-                            Label("Preparar envio do caso", systemImage: "shippingbox")
+                            Label("Preparar envio direto", systemImage: "shippingbox")
                         }
                     }
-                    Text("No outro iPhone, abra o arquivo .toricase recebido e escolha ToricAlign.")
+                    Text("iCloud: salve numa pasta do iCloud Drive; no outro iPhone (mesmo Apple ID) use Importar na tela inicial ou toque no arquivo em Arquivos.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -105,6 +121,25 @@ struct CaseDetailView: View {
                 }
             }
             .navigationTitle(surgicalCase.patientName.isEmpty ? "Caso" : surgicalCase.patientName)
+            .fileExporter(isPresented: $showingExporter,
+                          document: exportDocument,
+                          contentType: .toricase,
+                          defaultFilename: CaseTransfer.suggestedFileName(for: surgicalCase)) { result in
+                switch result {
+                case .success:
+                    exportResultMessage = "Caso salvo. No outro iPhone: Importar (tela inicial) ou Arquivos > iCloud Drive."
+                case .failure(let error):
+                    exportResultMessage = "Falha ao salvar: \(error.localizedDescription)"
+                }
+            }
+            .alert("iCloud Drive", isPresented: Binding(
+                get: { exportResultMessage != nil },
+                set: { if !$0 { exportResultMessage = nil } }
+            )) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(exportResultMessage ?? "")
+            }
         } else {
             Text("Caso não encontrado")
         }

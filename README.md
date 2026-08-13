@@ -20,6 +20,14 @@ microscópio cirúrgico e na lâmpada de fenda.
 - Cada **1° de desalinhamento ≈ 3,3%** de perda do efeito tórico (3° ≈ 10%; 30° = 100%).
 - Meta de erro total do sistema: **≤ 3°**.
 
+## Dois iPhones (lâmpada de fenda + microscópio)
+
+Fluxo com aparelhos distintos (ex.: 12 Pro na lâmpada, 14 Pro no MicroREC do
+microscópio): capture e marque no primeiro, depois **Transferência entre
+iPhones → Preparar envio → AirDrop**. O arquivo `.toricase` leva caso, foto,
+marcações e planejamento; no outro iPhone, tocar no arquivo abre o ToricAlign
+e importa tudo. Local, sem nuvem. A assinatura de 7 dias conta por aparelho.
+
 ## Fluxo clínico
 
 1. **Foto de referência** — lâmpada de fenda, paciente **sentado**, cabeça bem apoiada,
