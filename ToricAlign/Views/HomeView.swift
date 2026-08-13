@@ -121,7 +121,11 @@ private struct CaseRow: View {
                 Text(surgicalCase.patientName.isEmpty ? "Sem nome" : surgicalCase.patientName)
                     .font(.headline)
                 HStack(spacing: 8) {
-                    Text(String(format: "Alvo %.1f°", surgicalCase.targetAxisDeg))
+                    if let target = surgicalCase.targetAxisDeg {
+                        Text(String(format: "Alvo %.1f°", target))
+                    } else {
+                        Text("Sem eixo (planejamento)")
+                    }
                     if surgicalCase.reference != nil {
                         Label("Referência OK", systemImage: "checkmark.circle.fill")
                             .foregroundStyle(.green)

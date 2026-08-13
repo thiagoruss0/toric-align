@@ -14,7 +14,11 @@ struct CaseDetailView: View {
                 Section {
                     LabeledContent("Paciente", value: surgicalCase.patientName.isEmpty ? "—" : surgicalCase.patientName)
                     LabeledContent("Olho", value: surgicalCase.eye.rawValue)
-                    LabeledContent("Eixo alvo", value: String(format: "%.1f°", surgicalCase.targetAxisDeg))
+                    if let target = surgicalCase.targetAxisDeg {
+                        LabeledContent("Eixo alvo", value: String(format: "%.1f°", target))
+                    } else {
+                        LabeledContent("Eixo alvo", value: "definir no Planejamento")
+                    }
                     if let incision = surgicalCase.incisionAxisDeg {
                         LabeledContent("Incisão", value: String(format: "%.0f°", incision))
                     }
@@ -47,9 +51,19 @@ struct CaseDetailView: View {
                     .disabled(surgicalCase.reference == nil)
 
                     NavigationLink {
+                        PlanningView(caseID: surgicalCase.id)
+                    } label: {
+                        StepLabel(number: 3, title: "Planejamento e relatório",
+                                  subtitle: "Biometria: eixo alvo, incisão, LIO",
+                                  done: surgicalCase.targetAxisDeg != nil,
+                                  systemImage: "doc.richtext")
+                    }
+                    .disabled(surgicalCase.reference == nil)
+
+                    NavigationLink {
                         SurgeryView(surgicalCase: surgicalCase)
                     } label: {
-                        StepLabel(number: 3, title: "Cirurgia",
+                        StepLabel(number: 4, title: "Cirurgia",
                                   subtitle: "Overlay no microscópio · paciente deitado",
                                   done: false,
                                   systemImage: "scope")

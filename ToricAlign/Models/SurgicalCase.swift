@@ -39,9 +39,11 @@ struct SurgicalCase: Codable, Identifiable, Equatable, Hashable {
     var id = UUID()
     var patientName: String
     var eye: Eye
-    /// Eixo alvo da LIO tórica (0–180°, convenção TABO) vindo da biometria.
-    var targetAxisDeg: Double
-    /// Eixo da incisão principal (opcional).
+    /// Eixo alvo da LIO tórica (0–180°, convenção TABO). Preenchido no passo
+    /// de PLANEJAMENTO, quando a biometria estiver disponível — o caso nasce
+    /// na lâmpada de fenda só com nome e olho.
+    var targetAxisDeg: Double?
+    /// Eixo da incisão principal (opcional, também do planejamento).
     var incisionAxisDeg: Double?
     /// Cilindro da LIO (informativo, ex.: "T4 / 2,25 D").
     var lensNote: String
@@ -50,7 +52,7 @@ struct SurgicalCase: Codable, Identifiable, Equatable, Hashable {
     var reference: ReferenceData?
 
     static func empty() -> SurgicalCase {
-        SurgicalCase(patientName: "", eye: .od, targetAxisDeg: 90,
+        SurgicalCase(patientName: "", eye: .od, targetAxisDeg: nil,
                      incisionAxisDeg: nil, lensNote: "", notes: "", reference: nil)
     }
 }

@@ -19,6 +19,7 @@
 		7B89F45943E23D3550505F1F /* CaseStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 705A9E42D64A9ED835243595 /* CaseStore.swift */; };
 		8B710694698676A0C279AD0E /* CaseDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2E3F923F6D50C63C8A64021 /* CaseDetailView.swift */; };
 		9A4DEAA2F537C7ECD500730B /* VesselRegistration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A4C98A2B28A03F84AE86E5B /* VesselRegistration.swift */; };
+		9AD124E82F0E290731E6E5C2 /* PlanningView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75C7D51EDA8168548B08AF30 /* PlanningView.swift */; };
 		B05751B00FE041059D7B129B /* VesselRegistrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 162C9D03C2F73B8362962443 /* VesselRegistrationTests.swift */; };
 		B5ED2D802E2B20342B0D61BD /* ReferenceCaptureView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81EE12D4AFB27EAB24C4E1B3 /* ReferenceCaptureView.swift */; };
 		B90F03A346A016BB7EBD2BB1 /* CameraPreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1449BDA65A208EDAECA07271 /* CameraPreviewView.swift */; };
@@ -49,6 +50,7 @@
 		673E03987ABB2C0837EC4C85 /* ProtractorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProtractorView.swift; sourceTree = "<group>"; };
 		6A01C49BDBA5B4A78D87491B /* SurgeryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SurgeryView.swift; sourceTree = "<group>"; };
 		705A9E42D64A9ED835243595 /* CaseStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaseStore.swift; sourceTree = "<group>"; };
+		75C7D51EDA8168548B08AF30 /* PlanningView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanningView.swift; sourceTree = "<group>"; };
 		81EE12D4AFB27EAB24C4E1B3 /* ReferenceCaptureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReferenceCaptureView.swift; sourceTree = "<group>"; };
 		8BD47E6E064EF9D8ACDB72B3 /* ToricAlignApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToricAlignApp.swift; sourceTree = "<group>"; };
 		9A4C98A2B28A03F84AE86E5B /* VesselRegistration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VesselRegistration.swift; sourceTree = "<group>"; };
@@ -150,6 +152,7 @@
 				D2E3F923F6D50C63C8A64021 /* CaseDetailView.swift */,
 				0E9DD55F1EA0FD0F1D179865 /* CaseFormView.swift */,
 				C79082C45F6182F244F51513 /* HomeView.swift */,
+				75C7D51EDA8168548B08AF30 /* PlanningView.swift */,
 				81EE12D4AFB27EAB24C4E1B3 /* ReferenceCaptureView.swift */,
 				E4E5B0F213C4B3D387741996 /* ReferenceMarkingView.swift */,
 				6A01C49BDBA5B4A78D87491B /* SurgeryView.swift */,
@@ -263,6 +266,7 @@
 				7B89F45943E23D3550505F1F /* CaseStore.swift in Sources */,
 				1FD4B9BE68A644C29B132AA8 /* HomeView.swift in Sources */,
 				0958EE865BDA6E61C42411C8 /* MotionService.swift in Sources */,
+				9AD124E82F0E290731E6E5C2 /* PlanningView.swift in Sources */,
 				4B929186F0CA6C40613DCD83 /* ProtractorView.swift in Sources */,
 				B5ED2D802E2B20342B0D61BD /* ReferenceCaptureView.swift in Sources */,
 				E71C5FBACCC10F4A1004B7EB /* ReferenceMarkingView.swift in Sources */,
@@ -299,7 +303,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.thiagorusso.ToricAlign;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.9;
@@ -472,7 +476,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.thiagorusso.ToricAlign;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.9;

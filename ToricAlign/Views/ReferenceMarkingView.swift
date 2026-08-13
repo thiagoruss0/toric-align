@@ -15,6 +15,9 @@ struct ReferenceMarkingView: View {
     @State private var addingLandmarks = true
     @State private var loaded = false
     @State private var dragStartCenter: CGPoint? = nil
+    /// Zoom de visualização da imagem (pinça). Não altera a foto salva.
+    @State private var imageZoom: CGFloat = 1
+    @State private var zoomStart: CGFloat? = nil
 
     private var surgicalCase: SurgicalCase? {
         store.cases.first { $0.id == caseID }
@@ -44,6 +47,7 @@ struct ReferenceMarkingView: View {
                     .contentShape(Rectangle())
                     .gesture(dragGesture(rect: rect))
                     .simultaneousGesture(tapGesture(rect: rect))
+                    .simultaneousGesture(pinchGesture())
                 }
             } else {
                 ContentUnavailableView("Capture a foto de referência primeiro",
@@ -65,6 +69,7 @@ struct ReferenceMarkingView: View {
     private func fittedRect(imageSize: CGSize, in container: CGSize) -> CGRect {
         guard imageSize.width > 0, imageSize.height > 0 else { return .zero }
         let scale = min(container.width / imageSize.width, container.height / imageSize.height)
+            * imageZoom
         let size = CGSize(width: imageSize.width * scale, height: imageSize.height * scale)
         return CGRect(x: (container.width - size.width) / 2,
                       y: (container.height - size.height) / 2,
@@ -83,7 +88,7 @@ struct ReferenceMarkingView: View {
     // MARK: overlay
 
     @ViewBuilder
-    private func markingOverlay(rect: CGRect, targetAxis: Double, incision: Double?) -> some View {
+    private func markingOverlay(rect: CGRect, targetAxis: Double?, incision: Double?) -> some View {
         let center = displayPoint(limbusCenterNorm, rect: rect)
         let radius = CGFloat(limbusRadiusFraction) * rect.width
 
@@ -130,6 +135,16 @@ struct ReferenceMarkingView: View {
             .onEnded { _ in dragStartCenter = nil }
     }
 
+    private func pinchGesture() -> some Gesture {
+        MagnifyGesture()
+            .onChanged { value in
+                if zoomStart == nil { zoomStart = imageZoom }
+                guard let start = zoomStart else { return }
+                imageZoom = min(5, max(1, start * value.magnification))
+            }
+            .onEnded { _ in zoomStart = nil }
+    }
+
     private func tapGesture(rect: CGRect) -> some Gesture {
         SpatialTapGesture()
             .onEnded { value in
@@ -154,7 +169,7 @@ struct ReferenceMarkingView: View {
         HStack(spacing: 14) {
             HStack(spacing: 6) {
                 Image(systemName: "circle.dashed")
-                Slider(value: $limbusRadiusFraction, in: 0.05...0.45)
+                Slider(value: $limbusRadiusFraction, in: 0.03...0.6)
                     .frame(width: 180)
             }
             .padding(8)
@@ -175,7 +190,7 @@ struct ReferenceMarkingView: View {
 
             Spacer()
 
-            Text("Arraste = centro · Slider = raio · Toque = marco de vaso")
+            Text("Arraste = centro · Slider = raio · Pinça = zoom · Toque = marco")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .padding(8)

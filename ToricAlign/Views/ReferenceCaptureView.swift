@@ -21,9 +21,17 @@ struct ReferenceCaptureView: View {
     }
 
     /// Ângulo (graus, CCW) que a imagem precisa girar para nivelar o horizonte.
+    /// O roll vem referenciado ao retrato; o offset converte para a paisagem
+    /// atual (mesma orientação que o preview da câmera já segue).
     private var effectiveRollDeg: Double {
-        horizonInverted ? -motion.gravityRollDeg : motion.gravityRollDeg
+        let offset: Double = camera.rotationAngle == 180 ? 90 : -90
+        let roll = MotionService.normalizeDeg(motion.gravityRollDeg + offset)
+        return horizonInverted ? -roll : roll
     }
+
+    /// Rotações acima disso indicam leitura ruim (iPhone fora de posição);
+    /// a foto é salva sem nivelamento e o cirurgião é avisado.
+    private let maxBakeDeg: Double = 30
 
     var body: some View {
         GeometryReader { geo in
@@ -174,7 +182,11 @@ struct ReferenceCaptureView: View {
     }
 
     private func capture() {
-        let rollAtCapture = effectiveRollDeg
+        // Trava de segurança: só nivela dentro de ±30° — acima disso a leitura
+        // está errada (ex.: aparelho fora de posição) e assar a rotação
+        // destruiria a foto, como aconteceu na v0.2.0.
+        let rawRoll = effectiveRollDeg
+        let rollAtCapture = abs(rawRoll) <= maxBakeDeg ? rawRoll : 0
         let finish: (UIImage?) -> Void = { image in
             guard var surgicalCase, let image else { return }
             // "Assa" a correção de horizonte na imagem: a foto salva já está

@@ -15,6 +15,10 @@ final class CameraService: NSObject, ObservableObject {
     @Published var isLocked = false
     @Published var isAuthorized = false
     @Published var isRunning = false
+    /// Ângulo de rotação aplicado às saídas (0 = paisagem "direita",
+    /// 180 = paisagem oposta). Alimentado pelo preview; a tela de captura usa
+    /// para converter o roll retrato-referenciado em roll da imagem.
+    @Published var rotationAngle: CGFloat = 0
 
     var maxZoom: CGFloat = 10
 
@@ -26,6 +30,10 @@ final class CameraService: NSObject, ObservableObject {
     private let frameQueue = DispatchQueue(label: "toricalign.frames")
     private let frameLock = NSLock()
     private var latestPixelBuffer: CVPixelBuffer?
+    /// Último ângulo pedido (acessado só na sessionQueue). Reaplicado quando a
+    /// sessão termina de configurar — a saída de foto nasce em RETRATO por
+    /// padrão e o preview pode ter feito layout antes de as saídas existirem.
+    private var appliedRotationAngle: CGFloat = 0
     private static let ciContext = CIContext(options: [.cacheIntermediates: false])
 
     var isSimulator: Bool {
@@ -87,6 +95,10 @@ final class CameraService: NSObject, ObservableObject {
                 }
                 self.session.commitConfiguration()
 
+                // As saídas acabaram de nascer (em retrato, padrão do iOS):
+                // reaplica a orientação que o preview já conhece.
+                self.applyRotationToOutputs()
+
                 DispatchQueue.main.async {
                     self.maxZoom = min(camera.activeFormat.videoMaxZoomFactor, 12)
                 }
@@ -122,13 +134,22 @@ final class CameraService: NSObject, ObservableObject {
     /// para que a foto de referência salva e o quadro usado pelo registro
     /// automático fiquem na mesma orientação do preview que o cirurgião vê.
     func setRotationAngle(_ angle: CGFloat) {
+        DispatchQueue.main.async { [weak self] in
+            if self?.rotationAngle != angle { self?.rotationAngle = angle }
+        }
         sessionQueue.async { [weak self] in
             guard let self else { return }
-            for output in [self.photoOutput as AVCaptureOutput, self.videoOutput] {
-                if let connection = output.connection(with: .video),
-                   connection.isVideoRotationAngleSupported(angle) {
-                    connection.videoRotationAngle = angle
-                }
+            self.appliedRotationAngle = angle
+            self.applyRotationToOutputs()
+        }
+    }
+
+    /// Deve rodar na sessionQueue.
+    private func applyRotationToOutputs() {
+        for output in [photoOutput as AVCaptureOutput, videoOutput] {
+            if let connection = output.connection(with: .video),
+               connection.isVideoRotationAngleSupported(appliedRotationAngle) {
+                connection.videoRotationAngle = appliedRotationAngle
             }
         }
     }

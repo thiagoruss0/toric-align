@@ -15,7 +15,7 @@ targets:
         - ToricAlignTests
     settings:
       base:
-        MARKETING_VERSION: "0.2.0"
+        MARKETING_VERSION: "0.3.0"
         DEVELOPMENT_TEAM: V8C4WNS64L
         CODE_SIGN_STYLE: Automatic
         CURRENT_PROJECT_VERSION: "1"

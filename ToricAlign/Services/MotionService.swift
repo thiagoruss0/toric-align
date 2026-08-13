@@ -41,13 +41,13 @@ final class MotionService: ObservableObject {
             guard let self, let motion else { return }
             let g = motion.gravity
 
-            // Projeção da gravidade no plano da tela (X,Y do aparelho).
-            // Em paisagem (landscapeRight), o eixo horizontal da IMAGEM
-            // corresponde ao eixo +Y do aparelho e o vertical da imagem ao +X.
-            // O ângulo abaixo é o desvio do "para baixo" real em relação ao
-            // "para baixo" da imagem em paisagem.
-            let rollRad = atan2(-g.y, -g.x)
-            self.gravityRollDeg = MotionService.normalizeDeg(rollRad * 180 / .pi - 90)
+            // Projeção da gravidade no plano da tela (X,Y do aparelho),
+            // referenciada ao RETRATO: 0° quando o iPhone está de pé e
+            // nivelado. Quem soma o offset da orientação de interface atual
+            // (paisagem esquerda/direita) é a tela de captura, usando a mesma
+            // orientação já rastreada pela câmera.
+            let rollRad = atan2(-g.x, -g.y)
+            self.gravityRollDeg = MotionService.normalizeDeg(rollRad * 180 / .pi)
 
             // Confiabilidade: magnitude da gravidade no plano da tela.
             self.uprightness = min(1, sqrt(g.x * g.x + g.y * g.y))

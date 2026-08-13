@@ -57,8 +57,13 @@ struct SurgeryView: View {
         return store.referenceImage(for: surgicalCase)
     }
 
-    private var targetAxis: Double {
-        surgicalCase?.targetAxisDeg ?? freeTargetAxis
+    /// Eixo alvo: do planejamento (caso) ou do slider (modo livre). Nil se o
+    /// caso ainda não passou pelo planejamento com biometria.
+    private var targetAxis: Double? {
+        if surgicalCase != nil {
+            return surgicalCase?.targetAxisDeg
+        }
+        return freeTargetAxis
     }
 
     /// Rotação total do overlay (registro manual + compensação de giro).
@@ -191,6 +196,9 @@ struct SurgeryView: View {
                         .font(.caption.bold())
                 } else {
                     Text("Modo livre").font(.caption.bold())
+                    Text("Sem captura aqui — foto de referência: crie um caso (passo 1)")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
                 }
                 Text(String(format: "Rotação (ciclotorção): %+.1f°", totalRotation))
                     .font(.caption.monospacedDigit())
@@ -201,12 +209,21 @@ struct SurgeryView: View {
 
             Spacer()
 
-            Text(String(format: "EIXO ALVO %.1f°", targetAxis))
-                .font(.title3.bold().monospacedDigit())
-                .foregroundStyle(.green)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 10))
+            if let target = targetAxis {
+                Text(String(format: "EIXO ALVO %.1f°", target))
+                    .font(.title3.bold().monospacedDigit())
+                    .foregroundStyle(.green)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 10))
+            } else {
+                Text("SEM EIXO — defina no Planejamento")
+                    .font(.caption.bold())
+                    .foregroundStyle(.orange)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 10))
+            }
 
             // "Estabilizar": usa o giroscópio para manter o overlay fixo no
             // olho se o iPhone/microscópio girar. Ligado = compensação ativa.
