@@ -1,0 +1,42 @@
+name: ToricAlign
+options:
+  bundleIdPrefix: com.thiagorusso
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+targets:
+  ToricAlign:
+    type: application
+    platform: iOS
+    sources:
+      - ToricAlign
+    scheme:
+      testTargets:
+        - ToricAlignTests
+    settings:
+      base:
+        MARKETING_VERSION: "0.2.0"
+        DEVELOPMENT_TEAM: V8C4WNS64L
+        CODE_SIGN_STYLE: Automatic
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.9"
+        TARGETED_DEVICE_FAMILY: "1"
+        INFOPLIST_KEY_UIStatusBarHidden: YES
+    info:
+      path: ToricAlign/Info.plist
+      properties:
+        CFBundleDisplayName: ToricAlign
+        UILaunchScreen: {}
+        UIRequiresFullScreen: true
+        UIStatusBarHidden: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationLandscapeRight
+          - UIInterfaceOrientationLandscapeLeft
+        NSCameraUsageDescription: "A câmera é usada para capturar a imagem do olho na lâmpada de fenda e no microscópio cirúrgico (MicroREC) para orientação do eixo da LIO tórica."
+  ToricAlignTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - ToricAlignTests
+    dependencies:
+      - target: ToricAlign

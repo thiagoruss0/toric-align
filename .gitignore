@@ -1,0 +1,6 @@
+build/
+build-device/
+*.xcuserdatad/
+xcuserdata/
+DerivedData/
+.DS_Store

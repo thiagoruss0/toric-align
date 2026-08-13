@@ -1,0 +1,138 @@
+import SwiftUI
+
+struct HomeView: View {
+    @EnvironmentObject var store: CaseStore
+    @State private var showingNewCase = false
+    @State private var showDemoFree = false
+    @State private var demoCase: SurgicalCase? = nil
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    NavigationLink {
+                        SurgeryView(surgicalCase: nil)
+                    } label: {
+                        Label("Modo livre (transferidor digital)", systemImage: "dial.high")
+                            .font(.headline)
+                    }
+                } footer: {
+                    Text("Transferidor + eixo sem foto de referência, como um anel de Mendez digital.")
+                }
+
+                Section("Casos") {
+                    if store.cases.isEmpty {
+                        Text("Nenhum caso ainda. Toque em + para criar.")
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(store.cases) { surgicalCase in
+                        NavigationLink {
+                            CaseDetailView(caseID: surgicalCase.id)
+                        } label: {
+                            CaseRow(surgicalCase: surgicalCase)
+                        }
+                    }
+                    .onDelete { indexSet in
+                        for idx in indexSet {
+                            store.delete(store.cases[idx])
+                        }
+                    }
+                }
+
+                Section {
+                    EmptyView()
+                } footer: {
+                    Text("ToricAlign é uma ferramenta de auxílio à marcação do eixo de LIO tórica em uso investigacional. Não substitui o julgamento clínico nem a biometria. Cada 1° de desalinhamento ≈ 3,3% de perda do efeito tórico.")
+                        .font(.footnote)
+                }
+            }
+            .navigationTitle("ToricAlign")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        showingNewCase = true
+                    } label: {
+                        Image(systemName: "plus")
+                    }
+                }
+            }
+            .sheet(isPresented: $showingNewCase) {
+                NavigationStack {
+                    CaseFormView(surgicalCase: SurgicalCase.empty(), isNew: true)
+                }
+            }
+            .navigationDestination(isPresented: $showDemoFree) {
+                SurgeryView(surgicalCase: nil)
+            }
+            .navigationDestination(item: $demoCase) { surgicalCase in
+                SurgeryView(surgicalCase: surgicalCase)
+            }
+            .onAppear { handleDemoArguments() }
+        }
+    }
+
+    /// Argumentos de launch para demonstração/screenshots automatizados:
+    /// `-demo-surgery` abre o modo livre; `-demo-case` cria um caso com
+    /// referência sintética já marcada e abre a tela de cirurgia.
+    private func handleDemoArguments() {
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("-demo-surgery") {
+            showDemoFree = true
+        }
+        if args.contains("-demo-case") {
+            var demo = SurgicalCase(patientName: "Demo", eye: .od, targetAxisDeg: 105,
+                                    incisionAxisDeg: 120, lensNote: "T4 / 2,25 D",
+                                    notes: "Caso de demonstração", reference: nil)
+            if let image = SyntheticEyeView.renderImage(size: CGSize(width: 1600, height: 1000)),
+               let fileName = store.saveReferenceImage(image, for: demo.id) {
+                // Geometria conhecida do olho sintético: limbo central, raio
+                // 0,32×altura → fração 0,2 da largura; vasos em 15°, 170° e 298°.
+                demo.reference = ReferenceData(
+                    imageFileName: fileName,
+                    gravityRollDeg: 0,
+                    limbusCenterX: 0.5,
+                    limbusCenterY: 0.5,
+                    limbusRadiusFraction: 0.2,
+                    landmarks: [
+                        Landmark(x: 0.732, y: 0.400),
+                        Landmark(x: 0.264, y: 0.433),
+                        Landmark(x: 0.613, y: 0.839),
+                    ]
+                )
+            }
+            store.upsert(demo)
+            demoCase = demo
+        }
+    }
+}
+
+private struct CaseRow: View {
+    let surgicalCase: SurgicalCase
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(surgicalCase.eye.rawValue)
+                .font(.caption.bold())
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(surgicalCase.eye == .od ? Color.blue.opacity(0.3) : Color.purple.opacity(0.3))
+                .clipShape(Capsule())
+            VStack(alignment: .leading, spacing: 2) {
+                Text(surgicalCase.patientName.isEmpty ? "Sem nome" : surgicalCase.patientName)
+                    .font(.headline)
+                HStack(spacing: 8) {
+                    Text(String(format: "Alvo %.1f°", surgicalCase.targetAxisDeg))
+                    if surgicalCase.reference != nil {
+                        Label("Referência OK", systemImage: "checkmark.circle.fill")
+                            .foregroundStyle(.green)
+                    } else {
+                        Label("Sem referência", systemImage: "circle.dashed")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+        }
+    }
+}

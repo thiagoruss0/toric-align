@@ -1,0 +1,98 @@
+import SwiftUI
+
+/// Olho sintético desenhado proceduralmente — usado apenas no simulador para
+/// testar captura, marcação e registro sem câmera real. Possui "vasos"
+/// assimétricos para que o alinhamento rotacional seja visualmente testável.
+struct SyntheticEyeView: View {
+    var rotationDeg: Double = 0
+    var zoom: CGFloat = 1
+
+    var body: some View {
+        GeometryReader { geo in
+            let size = geo.size
+            let center = CGPoint(x: size.width / 2, y: size.height / 2)
+            let limbusR = min(size.width, size.height) * 0.32 * zoom
+
+            Canvas { ctx, _ in
+                // Campo circular do microscópio (vinheta do MicroREC).
+                ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.black))
+                let fieldR = min(size.width, size.height) * 0.48
+                ctx.fill(Path(ellipseIn: CGRect(x: center.x - fieldR, y: center.y - fieldR,
+                                                width: fieldR * 2, height: fieldR * 2)),
+                         with: .color(Color(red: 0.93, green: 0.86, blue: 0.84)))
+
+                ctx.translateBy(x: center.x, y: center.y)
+                // Sinal negativo: rotationDeg positivo = anti-horário na tela,
+                // mesma convenção anatômica do overlay e do registro.
+                ctx.rotate(by: .degrees(-rotationDeg))
+
+                // Vasos conjuntivais assimétricos (marcos de registro).
+                let vessels: [(Double, Double, Double)] = [
+                    (15, 1.05, 1.45), (48, 1.02, 1.38), (170, 1.08, 1.5),
+                    (205, 1.03, 1.35), (298, 1.06, 1.42),
+                ]
+                for (angle, r0, r1) in vessels {
+                    var path = Path()
+                    let a = Angle.degrees(angle).radians
+                    let start = CGPoint(x: cos(a) * limbusR * r0, y: -sin(a) * limbusR * r0)
+                    let end = CGPoint(x: cos(a + 0.18) * limbusR * r1,
+                                      y: -sin(a + 0.18) * limbusR * r1)
+                    let mid = CGPoint(x: cos(a + 0.05) * limbusR * (r0 + r1) / 2,
+                                      y: -sin(a - 0.06) * limbusR * (r0 + r1) / 2)
+                    path.move(to: start)
+                    path.addQuadCurve(to: end, control: mid)
+                    ctx.stroke(path, with: .color(Color(red: 0.75, green: 0.15, blue: 0.12)),
+                               lineWidth: max(1.5, limbusR * 0.015))
+                }
+
+                // Íris com textura radial.
+                let irisGradient = Gradient(colors: [
+                    Color(red: 0.35, green: 0.25, blue: 0.13),
+                    Color(red: 0.55, green: 0.38, blue: 0.18),
+                ])
+                ctx.fill(Path(ellipseIn: CGRect(x: -limbusR, y: -limbusR,
+                                                width: limbusR * 2, height: limbusR * 2)),
+                         with: .radialGradient(irisGradient, center: .zero,
+                                               startRadius: 0, endRadius: limbusR))
+                for i in 0..<72 {
+                    let a = Double(i) * 5 * .pi / 180
+                    let jitter = (i % 7 == 0) ? 0.82 : 0.9
+                    var path = Path()
+                    path.move(to: CGPoint(x: cos(a) * limbusR * 0.42, y: -sin(a) * limbusR * 0.42))
+                    path.addLine(to: CGPoint(x: cos(a) * limbusR * jitter,
+                                             y: -sin(a) * limbusR * jitter))
+                    ctx.stroke(path, with: .color(.black.opacity(i % 3 == 0 ? 0.25 : 0.12)),
+                               lineWidth: 1)
+                }
+
+                // Cripta marcada (marco de íris) às 7 horas.
+                let cryptA = Angle.degrees(215).radians
+                ctx.fill(Path(ellipseIn: CGRect(x: cos(cryptA) * limbusR * 0.66 - limbusR * 0.05,
+                                                y: -sin(cryptA) * limbusR * 0.66 - limbusR * 0.05,
+                                                width: limbusR * 0.1, height: limbusR * 0.12)),
+                         with: .color(.black.opacity(0.55)))
+
+                // Pupila e reflexo.
+                ctx.fill(Path(ellipseIn: CGRect(x: -limbusR * 0.38, y: -limbusR * 0.38,
+                                                width: limbusR * 0.76, height: limbusR * 0.76)),
+                         with: .color(.black))
+                ctx.fill(Path(ellipseIn: CGRect(x: -limbusR * 0.18, y: -limbusR * 0.3,
+                                                width: limbusR * 0.12, height: limbusR * 0.12)),
+                         with: .color(.white.opacity(0.9)))
+            }
+        }
+        .background(Color.black)
+    }
+
+    /// Renderiza o olho sintético como UIImage (captura simulada).
+    @MainActor
+    static func renderImage(size: CGSize = CGSize(width: 1920, height: 1080),
+                            rotationDeg: Double = 0) -> UIImage? {
+        let renderer = ImageRenderer(content:
+            SyntheticEyeView(rotationDeg: rotationDeg)
+                .frame(width: size.width, height: size.height)
+        )
+        renderer.scale = 1
+        return renderer.uiImage
+    }
+}
