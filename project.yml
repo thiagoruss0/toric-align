@@ -33,6 +33,19 @@ targets:
           - UIInterfaceOrientationLandscapeRight
           - UIInterfaceOrientationLandscapeLeft
         NSCameraUsageDescription: "A câmera é usada para capturar a imagem do olho na lâmpada de fenda e no microscópio cirúrgico (MicroREC) para orientação do eixo da LIO tórica."
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Caso ToricAlign
+            LSHandlerRank: Owner
+            LSItemContentTypes:
+              - com.thiagorusso.toricalign.case
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.thiagorusso.toricalign.case
+            UTTypeDescription: Caso ToricAlign
+            UTTypeConformsTo:
+              - public.json
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - toricase
   ToricAlignTests:
     type: bundle.unit-test
     platform: iOS

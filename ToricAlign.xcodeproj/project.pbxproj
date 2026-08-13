@@ -16,6 +16,7 @@
 		3BF1B9DD2F2F5677E3B55880 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 193C65C0426D25595D3C0E12 /* Assets.xcassets */; };
 		4B929186F0CA6C40613DCD83 /* ProtractorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 673E03987ABB2C0837EC4C85 /* ProtractorView.swift */; };
 		5F225A423EC70C4CC540E84E /* ToricAlignApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BD47E6E064EF9D8ACDB72B3 /* ToricAlignApp.swift */; };
+		74D9484C8848E00936DB081E /* CaseTransfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D744FD2F2C4BF768FE341AA6 /* CaseTransfer.swift */; };
 		7B89F45943E23D3550505F1F /* CaseStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 705A9E42D64A9ED835243595 /* CaseStore.swift */; };
 		8B710694698676A0C279AD0E /* CaseDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2E3F923F6D50C63C8A64021 /* CaseDetailView.swift */; };
 		9A4DEAA2F537C7ECD500730B /* VesselRegistration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A4C98A2B28A03F84AE86E5B /* VesselRegistration.swift */; };
@@ -58,6 +59,7 @@
 		C79082C45F6182F244F51513 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		D052E0059BF0E808990B40ED /* MotionService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MotionService.swift; sourceTree = "<group>"; };
 		D2E3F923F6D50C63C8A64021 /* CaseDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaseDetailView.swift; sourceTree = "<group>"; };
+		D744FD2F2C4BF768FE341AA6 /* CaseTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaseTransfer.swift; sourceTree = "<group>"; };
 		E4E5B0F213C4B3D387741996 /* ReferenceMarkingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReferenceMarkingView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -84,6 +86,7 @@
 			isa = PBXGroup;
 			children = (
 				705A9E42D64A9ED835243595 /* CaseStore.swift */,
+				D744FD2F2C4BF768FE341AA6 /* CaseTransfer.swift */,
 				B5E92511CC390C1621AEB8E3 /* SurgicalCase.swift */,
 			);
 			path = Models;
@@ -264,6 +267,7 @@
 				8B710694698676A0C279AD0E /* CaseDetailView.swift in Sources */,
 				047FE696B3A0B63A375F0922 /* CaseFormView.swift in Sources */,
 				7B89F45943E23D3550505F1F /* CaseStore.swift in Sources */,
+				74D9484C8848E00936DB081E /* CaseTransfer.swift in Sources */,
 				1FD4B9BE68A644C29B132AA8 /* HomeView.swift in Sources */,
 				0958EE865BDA6E61C42411C8 /* MotionService.swift in Sources */,
 				9AD124E82F0E290731E6E5C2 /* PlanningView.swift in Sources */,

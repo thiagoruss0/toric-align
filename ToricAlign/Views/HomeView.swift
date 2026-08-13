@@ -5,6 +5,7 @@ struct HomeView: View {
     @State private var showingNewCase = false
     @State private var showDemoFree = false
     @State private var demoCase: SurgicalCase? = nil
+    @State private var importMessage: String? = nil
 
     var body: some View {
         NavigationStack {
@@ -68,6 +69,30 @@ struct HomeView: View {
                 SurgeryView(surgicalCase: surgicalCase)
             }
             .onAppear { handleDemoArguments() }
+            .onOpenURL { url in handleIncomingFile(url) }
+            .alert("Transferência de caso", isPresented: Binding(
+                get: { importMessage != nil },
+                set: { if !$0 { importMessage = nil } }
+            )) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(importMessage ?? "")
+            }
+        }
+    }
+
+    /// Recebe um `.toricase` enviado por AirDrop de outro iPhone.
+    private func handleIncomingFile(_ url: URL) {
+        guard url.pathExtension.lowercased() == "toricase" else { return }
+        do {
+            let package = try CaseTransfer.importPackage(from: url)
+            if let imported = store.importPackage(package) {
+                importMessage = "Caso \"\(imported.patientName)\" (\(imported.eye.rawValue)) importado com a referência."
+            } else {
+                importMessage = "Falha ao importar o caso."
+            }
+        } catch {
+            importMessage = "Arquivo inválido: \(error.localizedDescription)"
         }
     }
 

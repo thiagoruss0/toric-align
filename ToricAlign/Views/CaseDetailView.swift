@@ -3,9 +3,16 @@ import SwiftUI
 struct CaseDetailView: View {
     @EnvironmentObject var store: CaseStore
     let caseID: UUID
+    @State private var exportURL: URL? = nil
 
     private var surgicalCase: SurgicalCase? {
         store.cases.first { $0.id == caseID }
+    }
+
+    private func prepareExport(_ surgicalCase: SurgicalCase) {
+        exportURL = try? CaseTransfer.exportURL(
+            for: surgicalCase,
+            image: store.referenceImage(for: surgicalCase))
     }
 
     var body: some View {
@@ -68,6 +75,23 @@ struct CaseDetailView: View {
                                   done: false,
                                   systemImage: "scope")
                     }
+                }
+
+                Section("Transferência entre iPhones") {
+                    if let exportURL {
+                        ShareLink(item: exportURL) {
+                            Label("Enviar por AirDrop", systemImage: "square.and.arrow.up")
+                        }
+                    } else {
+                        Button {
+                            prepareExport(surgicalCase)
+                        } label: {
+                            Label("Preparar envio do caso", systemImage: "shippingbox")
+                        }
+                    }
+                    Text("No outro iPhone, abra o arquivo .toricase recebido e escolha ToricAlign.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
 
                 if let image = store.referenceImage(for: surgicalCase) {
