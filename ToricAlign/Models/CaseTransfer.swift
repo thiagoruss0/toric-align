@@ -55,10 +55,10 @@ enum CaseTransfer {
     /// Cria o arquivo `.toricase` em tmp e devolve a URL para o ShareLink.
     static func exportURL(for surgicalCase: SurgicalCase, image: UIImage?) throws -> URL {
         let data = try exportData(for: surgicalCase, image: image)
-        let safeName = surgicalCase.patientName.isEmpty ? "caso" :
-            surgicalCase.patientName.replacingOccurrences(of: "/", with: "-")
+        // Mesma regra de nome do fileExporter (iCloud Drive): duplicá-la aqui
+        // deixaria os dois caminhos divergirem em silêncio.
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("\(safeName)-\(surgicalCase.eye.rawValue).toricase")
+            .appendingPathComponent("\(suggestedFileName(for: surgicalCase)).toricase")
         try data.write(to: url, options: .atomic)
         return url
     }

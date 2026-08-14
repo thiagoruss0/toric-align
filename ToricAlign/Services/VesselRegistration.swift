@@ -37,6 +37,11 @@ enum VesselRegistration {
 
     static let defaultRadialFractions: [Double] = [1.08, 1.16, 1.24, 1.32, 1.40]
 
+    /// Tamanho da assinatura angular: 360 bins de 1°, o que faz o deslocamento
+    /// de correlação já sair em graus. Contrato entre `angularSignature`, que
+    /// produz esse tamanho, e `correlate`, que o exige.
+    private static let binCount = 360
+
     // MARK: assinatura angular
 
     /// Assinatura angular de 360 bins do anel perilímbico. `angleOffsetDeg`
@@ -47,14 +52,14 @@ enum VesselRegistration {
                                  radialFractions: [Double] = defaultRadialFractions) -> [Double]? {
         guard let sampler = PixelSampler(image: image), circle.radius > 4 else { return nil }
 
-        var combined = [Double](repeating: 0, count: 360)
+        var combined = [Double](repeating: 0, count: binCount)
         var usableRings = 0
 
         for fraction in radialFractions {
             let r = circle.radius * CGFloat(fraction)
-            var ring = [Double](repeating: 0, count: 360)
+            var ring = [Double](repeating: 0, count: binCount)
             var valid = 0
-            for deg in 0..<360 {
+            for deg in 0..<binCount {
                 let theta = (Double(deg) + angleOffsetDeg) * .pi / 180
                 let x = Double(circle.center.x) + Double(r) * cos(theta)
                 let y = Double(circle.center.y) - Double(r) * sin(theta)
@@ -67,11 +72,11 @@ enum VesselRegistration {
             guard valid > 300 else { continue }  // anel majoritariamente fora da imagem
 
             // Normaliza o anel (média 0, desvio 1) para ser robusto a iluminação.
-            let mean = ring.reduce(0, +) / 360
-            let variance = ring.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / 360
+            let mean = ring.reduce(0, +) / Double(binCount)
+            let variance = ring.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / Double(binCount)
             let std = sqrt(variance)
             guard std > 1e-6 else { continue }  // anel sem textura
-            for i in 0..<360 { combined[i] += (ring[i] - mean) / std }
+            for i in 0..<binCount { combined[i] += (ring[i] - mean) / std }
             usableRings += 1
         }
 
@@ -104,7 +109,7 @@ enum VesselRegistration {
     static func correlate(reference: [Double], live: [Double],
                           searchCenterDeg: Double,
                           searchHalfWidthDeg: Double) -> Result? {
-        guard reference.count == 360, live.count == 360 else { return nil }
+        guard reference.count == binCount, live.count == binCount else { return nil }
 
         let refNorm = normalized(reference)
         let liveNorm = normalized(live)
@@ -119,12 +124,12 @@ enum VesselRegistration {
         // correlacionamos ref[θ] com live[θ+s]; o pico ocorre em s = δ.
         for s in (center - half)...(center + half) {
             var acc = 0.0
-            for i in 0..<360 {
-                let j = ((i + s) % 360 + 360) % 360
+            for i in 0..<binCount {
+                let j = ((i + s) % binCount + binCount) % binCount
                 acc += refNorm[i] * liveNorm[j]
             }
             shifts.append(s)
-            scores.append(acc / 360)
+            scores.append(acc / Double(binCount))
         }
 
         guard let peakIdx = scores.indices.max(by: { scores[$0] < scores[$1] }) else { return nil }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Passo 3 — Cirurgia. iPhone no split beam do microscópio (câmera para
+/// Passo 4 — Cirurgia. iPhone no split beam do microscópio (câmera para
 /// baixo), paciente DEITADO. A foto de referência (sentado, horizonte real)
 /// aparece como "fantasma" sobre o vídeo ao vivo; o cirurgião gira/ajusta até
 /// os vasos coincidirem — essa rotação absorve a ciclotorção (média ~4°,
@@ -196,7 +196,7 @@ struct SurgeryView: View {
                         .font(.caption.bold())
                 } else {
                     Text("Modo livre").font(.caption.bold())
-                    Text("Sem captura aqui — foto de referência: crie um caso (passo 1)")
+                    Text("Sem foto de referência aqui — crie um caso (passo 1)")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
@@ -430,7 +430,7 @@ struct SurgeryView: View {
             liveCG = camera.latestFrameCGImage()
         }
         guard let liveCG else {
-            autoMessage = "Sem quadro da câmera ainda"
+            autoMessage = "Câmera ainda sem imagem — aguarde e toque em Auto de novo"
             autoMessageIsWarning = true
             return
         }
@@ -455,7 +455,7 @@ struct SurgeryView: View {
             await MainActor.run {
                 autoBusy = false
                 guard let result else {
-                    autoMessage = "Registro falhou: pouca textura no anel perilímbico"
+                    autoMessage = "Registro falhou: pouca textura no anel perilímbico — ajuste o círculo no limbo"
                     autoMessageIsWarning = true
                     return
                 }
@@ -468,8 +468,8 @@ struct SurgeryView: View {
                     withAnimation(.easeInOut(duration: 0.4)) {
                         regRotation = MotionService.normalizeDeg(result.rotationDeg)
                     }
-                    autoMessage = String(format: "Auto-registro: %+.1f° · confiança %@ (r=%.2f)",
-                                         result.rotationDeg, result.quality.rawValue,
+                    autoMessage = String(format: "Registro automático: %+.1f° · confiança %@ (r=%.2f)",
+                                         result.rotationDeg, result.quality.displayName,
                                          result.peakCorrelation)
                     autoMessageIsWarning = false
                 }
@@ -510,5 +510,16 @@ struct SurgeryView: View {
             .onEnded { _ in rotationStart = nil }
 
         return drag.simultaneously(with: magnify).simultaneously(with: rotate)
+    }
+}
+
+private extension VesselRegistration.Quality {
+    /// Nome exibível em PT-BR (o rawValue não leva acento).
+    var displayName: String {
+        switch self {
+        case .alta: "alta"
+        case .media: "média"
+        case .baixa: "baixa"
+        }
     }
 }

@@ -9,9 +9,11 @@ import CoreMotion
 ///    o iPhone esteja levemente girado no suporte do split beam.
 ///
 /// 2. **Cirurgia (iPhone horizontal, câmera para baixo):** a gravidade fica
-///    alinhada ao eixo óptico e NÃO informa rotação em torno dele. Usamos o yaw
-///    integrado do giroscópio (fusão de sensores, referência .xArbitraryZVertical)
-///    para estabilizar o overlay em curto prazo se o microscópio/iPhone girar.
+///    alinhada ao eixo óptico e NÃO informa rotação em torno dele. Usamos a
+///    atitude do giroscópio (fusão de sensores, referência .xArbitraryZVertical)
+///    decomposta em `twistDeg` — a rotação em torno do eixo da câmera desde o
+///    baseline — para estabilizar o overlay em curto prazo se o microscópio ou
+///    o iPhone girar. O `yawDeg` é informativo e não entra nessa conta.
 ///    Há deriva lenta (tipicamente < 1°/min) — o alinhamento visual com a foto
 ///    de referência continua sendo a verdade; o giro é só estabilizador.
 final class MotionService: ObservableObject {

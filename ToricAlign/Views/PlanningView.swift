@@ -108,7 +108,7 @@ struct PlanningView: View {
                 }
                 .disabled(surgicalCase?.reference == nil || !hasTarget)
             } footer: {
-                Text("O relatório junta paciente, olho, eixos e a foto de referência anotada numa imagem para compartilhar ou arquivar.")
+                Text("O relatório junta paciente, olho, eixos e a foto de referência anotada numa imagem para compartilhar ou arquivar. Fica disponível depois que o eixo alvo estiver definido.")
             }
         }
     }

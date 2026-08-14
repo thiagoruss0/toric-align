@@ -8,6 +8,9 @@ microscópio cirúrgico e na lâmpada de fenda.
 > nem biometria. Validar contra método padrão (caneta/Mendez) nos primeiros casos.
 > Distribuição comercial exigiria registro como software-dispositivo médico (ANVISA).
 
+Estado: **v0.3.3** (marca do último commit, `a69dffa`, 2026-08-13). iOS 17+, só iPhone,
+só paisagem, 3 testes de unidade.
+
 ## Por que existe (evidência)
 
 - Marcação manual livre erra em média **3,2–4,6°**; apps de smartphone reduzem para
@@ -22,26 +25,55 @@ microscópio cirúrgico e na lâmpada de fenda.
 
 ## Dois iPhones (lâmpada de fenda + microscópio)
 
-Fluxo com aparelhos distintos (ex.: 12 Pro na lâmpada, 14 Pro no MicroREC do
-microscópio): capture e marque no primeiro, depois **Transferência entre
-iPhones → Preparar envio → AirDrop**. O arquivo `.toricase` leva caso, foto,
-marcações e planejamento; no outro iPhone, tocar no arquivo abre o ToricAlign
-e importa tudo. Local, sem nuvem. A assinatura de 7 dias conta por aparelho.
+O app roda em aparelhos distintos: aqui, **iPhone 12 Pro na lâmpada de fenda** e
+**iPhone 14 Pro no MicroREC do microscópio**. Capture, marque e planeje no primeiro;
+no caso, use **Transferência entre iPhones**, que tem dois caminhos:
+
+- **Salvar no iCloud Drive** — grava o `.toricase` na pasta que você escolher; no outro
+  iPhone (mesmo Apple ID), toque em **Importar** na tela inicial ou abra o arquivo pelo
+  app Arquivos. Caminho verificado em campo, consultório → centro cirúrgico.
+- **Preparar envio direto → Enviar** — AirDrop, WhatsApp ou qualquer destino da folha de
+  compartilhamento; no outro iPhone, tocar no arquivo abre o ToricAlign e importa.
+
+O `.toricase` é um JSON com o caso, as marcações, o planejamento e a foto de referência
+embutida em JPEG. Reimportar o mesmo caso substitui a versão anterior (mesmo id).
+A assinatura gratuita da Apple vale 7 dias e conta por aparelho — os dois precisam ser
+reinstalados nesse intervalo.
 
 ## Fluxo clínico
 
+O caso nasce com o mínimo: **nome (ou iniciais) e olho (OD/OE)**. Nenhum eixo é pedido
+antes da biometria. Dentro do caso, quatro passos:
+
 1. **Foto de referência** — lâmpada de fenda, paciente **sentado**, cabeça bem apoiada,
-   fixação ao longe, pupila **não dilatada**. O giroscópio/gravidade grava o horizonte
-   verdadeiro no momento do disparo e a foto é salva já nivelada (meridiano 0–180°
-   objetivo, mesmo com o iPhone levemente girado no suporte).
-2. **Marcação** — ajustar o círculo do limbo, marcar 2–6 **vasos perilímbicos/episclerais**
-   (a íris dilata na cirurgia — preferir vasos!), conferir eixo alvo e incisão.
-3. **Cirurgia** — microscópio, paciente **deitado**. A referência aparece como fantasma
-   sobre o vídeo ao vivo; girar/escalar/mover até os vasos coincidirem. Essa rotação
-   absorve ciclotorção + giro de montagem. O transferidor límbico, o eixo alvo (verde),
-   a incisão (laranja tracejado) e o círculo de rexe (ciano) acompanham o registro.
-   **Trava de giro**: mantém o overlay estável se o iPhone/microscópio girar
-   (deriva < ~1°/min; o alinhamento visual é sempre a verdade — reajuste manual re-zera).
+   fixação ao longe, pupila **não dilatada**. A gravidade grava o horizonte verdadeiro no
+   momento do disparo e a foto é salva já nivelada (meridiano 0–180° objetivo, mesmo com
+   o iPhone levemente girado no suporte). **Trava de ±30°**: acima disso a leitura é
+   considerada ruim e a foto é salva sem girar, em vez de sair torta. Se o iPhone estiver
+   deitado demais para a gravidade informar o horizonte, aparece um aviso vermelho na tela.
+   No mesmo painel: zoom (inicia em 1,5×), trava AE/AF, giro de 180° e inversão do sinal
+   do horizonte. Depois do disparo o app vai direto para a marcação.
+2. **Marcação** — ajustar o círculo do limbo (arrastar = centro, slider = raio, **pinça =
+   zoom da visualização**, que não altera a foto salva) e marcar até 6 **vasos
+   perilímbicos/episclerais** (a íris dilata na cirurgia — preferir vasos!). Tocar de novo
+   sobre um marco o remove. O eixo alvo só aparece aqui se já tiver vindo do planejamento.
+3. **Planejamento e relatório** — com a **biometria** em mãos: eixo alvo (0–180°, passo
+   0,5°), incisão principal (0–359°), LIO e observações, tudo sobre a referência já
+   marcada. **Gerar relatório** produz uma imagem pré-operatória — paciente, olho, eixos,
+   LIO e a foto anotada (limbo, transferidor, marcos, eixo verde, incisão laranja) — para
+   compartilhar ou arquivar.
+4. **Cirurgia** — microscópio, paciente **deitado**. A referência aparece como fantasma
+   sobre o vídeo ao vivo (opacidade ajustável); girar/escalar/mover até os vasos
+   coincidirem. Essa rotação absorve ciclotorção + giro de montagem. O transferidor
+   límbico, o eixo alvo (verde), a incisão (laranja tracejado) e o círculo de rexe (ciano)
+   acompanham o registro, com ajuste fino de ±0,1° e ±1°. Sem planejamento salvo, o topo
+   avisa **SEM EIXO — defina no Planejamento**.
+   **Estabilizar**: usa o giroscópio para manter o overlay parado se o iPhone/microscópio
+   girar; o alinhamento visual é sempre a verdade, e qualquer ajuste manual re-zera a
+   referência do giro.
+
+Na tela inicial há ainda o **Modo livre**: transferidor e eixo alvo por slider, sem foto
+de referência — um anel de Mendez digital para conferência rápida.
 
 ## Decisões técnicas (da pesquisa)
 
@@ -49,33 +81,52 @@ e importa tudo. Local, sem nuvem. A assinatura de 7 dias conta por aparelho.
   do eixo óptico do adaptador. Zoom digital inicial 1,5× para recortar o campo circular.
 - **Trava AE/AF** (e o porquê): o reflexo vermelho coaxial numa cena escura engana o
   auto-exposição — travar antes de capturar/operar.
+- Preview, foto e quadros de vídeo recebem o mesmo ângulo de rotação da interface, para
+  que o que o cirurgião vê, o que é salvo e o que o registro automático analisa estejam
+  sempre na mesma orientação.
 - CoreMotion com referência `.xArbitraryZVertical` (sem magnetômetro — centro cirúrgico
   tem metal demais). Com a câmera para baixo, a gravidade não informa rotação em torno
-  da vertical; o yaw do giroscópio é estabilizador de curto prazo, com re-zero automático
-  a cada ajuste manual.
+  do eixo óptico; a estabilização usa o **twist** (rotação em torno do eixo da câmera,
+  por quaternion relativo a um baseline), com re-zero automático a cada ajuste manual.
 - Toggles de segurança física: **180°** (inversão óptica do beam splitter) e inversão de
   sinal do horizonte/giro — verificáveis visualmente no aparelho.
-- Dados 100% locais (JSON + JPEG em Documents). Sem rede, sem nuvem (LGPD).
+- Dados no aparelho: `Documents/cases.json` e JPEGs em `Documents/references/`. O app não
+  faz nenhuma chamada de rede (não há `URLSession` nem CloudKit no código). O caso só sai
+  do iPhone quando o cirurgião exporta — AirDrop/folha de compartilhamento (local) ou
+  iCloud Drive, que coloca o arquivo, com a foto do olho, num servidor da Apple. Escolha
+  consciente sob LGPD.
 
 ## Estado ideal (ISA resumido)
 
 | Critério | Estado |
 |---|---|
-| Compila e roda (simulador, olho sintético) | ✅ verificado |
-| Fluxo completo caso→captura→marcação→cirurgia | ✅ implementado |
-| Instalação/execução no iPhone 12 Pro físico | ✅ verificado (2026-08-13) |
-| Orientação da câmera acompanha o aparelho | ✅ verificado em hardware |
-| Estabilização por giroscópio (twist no eixo da câmera) | ✅ verificado em hardware — overlay fica parado ao girar o iPhone |
+| Compila para o simulador (olho sintético) | ✅ verificado 2026-08-13 (`BUILD SUCCEEDED`, iPhone 17 Pro) |
+| Testes de unidade do registro automático | ✅ 3/3 passando (2026-08-13) |
+| Caso mínimo (nome + olho); eixo só no planejamento | ✅ implementado |
+| Fluxo em 4 passos: referência → marcação → planejamento → cirurgia | ✅ implementado |
+| Instalação e execução em iPhone 12 Pro (lâmpada) e 14 Pro (microscópio) | ✅ verificado 2026-08-13 |
+| Orientação da câmera acompanha a interface | ✅ verificado em hardware |
+| Estabilização por twist no eixo da câmera | ✅ verificado em hardware — overlay fica parado ao girar o iPhone |
+| Transferência de caso entre iPhones (AirDrop e iCloud Drive) | ✅ verificada em campo, consultório → centro cirúrgico |
+| Foto de referência nivelada por gravidade, com trava de ±30° | ✅ implementado no app |
+| Relatório pré-operatório como imagem compartilhável | ✅ implementado |
+| Zoom por pinça na marcação | ✅ implementado |
 | Cruz de meridianos 0–180°/90–270° (captura + cirurgia) | ✅ implementado |
-| Horizonte por gravidade na lâmpada de fenda | ⚠️ implementado, **não verificado em hardware** |
-| Auto-registro em olho real (vasos de esclera de verdade) | ⚠️ validado só com olho sintético |
-| Registro automático dos vasos (correlação angular, ±15°) | ✅ v2, testado com olho sintético |
-| Validação clínica vs marcação manual (≥40 olhos) | ⏳ protocolo no rodapé |
+| Ícone próprio gerado por código (`Tools/GenerateAppIcon.swift`) | ✅ compilado no bundle |
+| Horizonte por gravidade na lâmpada de fenda, com paciente | ⚠️ **não verificado** |
+| Auto-registro em olho real (vasos de esclera de verdade) | ⚠️ **não verificado** — só olho sintético |
+| Toggle 180° na ótica real do microscópio | ⚠️ implementado, **não verificado** na ótica |
+| Deriva do giroscópio ao longo de uma cirurgia | ⚠️ **não medida** |
+| Validação clínica vs marcação manual (≥ 40 olhos) | ⏳ pendente — protocolo no rodapé |
+
+O bundle ainda reporta `CFBundleShortVersionString` **1.0**: o `Info.plist` traz a versão
+fixa e não lê o `MARKETING_VERSION` do projeto (0.3.0). O **v0.3.3** é a marca do commit.
 
 ## Registro automático (v2)
 
 Fluxo na cirurgia: alinhe o círculo ao limbo (arrastar + pinça), depois toque em
-**Auto**. O algoritmo (`VesselRegistration.swift`, sem dependências externas):
+**Auto** — o botão só existe quando o caso tem foto de referência. O algoritmo
+(`VesselRegistration.swift`, sem dependências externas):
 
 1. amostra um anel de 1,08–1,40× o raio do limbo nas duas imagens;
 2. converte o padrão de vasos numa assinatura angular de 360 bins
@@ -84,22 +135,45 @@ Fluxo na cirurgia: alinhe o círculo ao limbo (arrastar + pinça), depois toque 
    (a ciclotorção publicada chega a ±12°) com refinamento subgrau;
 4. aplica a rotação só se a confiança for média/alta; senão avisa e mantém o manual.
 
-O ajuste manual continua sendo a verdade final — Auto é um assistente, como no
-VERION. Testes de unidade (`ToricAlignTests`) exigem recuperar rotações
-conhecidas de −12° a +12° com erro ≤ 0,75° no olho sintético, janela deslocada
-e falha limpa em imagem sem textura.
+O algoritmo resolve **só a rotação** — centro e escala continuam por conta do cirurgião.
+O ajuste manual é a verdade final; Auto é um assistente, como no VERION. Os testes de
+unidade (`ToricAlignTests`) exigem recuperar rotações conhecidas de −12° a +12° com erro
+≤ 0,75°, acertar com a janela de busca deslocada (centro em +6° para um olho a +9°) e
+devolver `nil` — não um palpite — em imagem sem textura.
 
 ## Rodar
 
 ```bash
 cd toric-align && xcodegen generate
+
+# simulador
 xcodebuild -project ToricAlign.xcodeproj -scheme ToricAlign \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro' build
+
+# testes (3/3): o alvo de teste não tem Info.plist próprio, o flag gera um
+xcodebuild -project ToricAlign.xcodeproj -scheme ToricAlign \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
+  GENERATE_INFOPLIST_FILE=YES test
 ```
 
-No iPhone físico: abrir `ToricAlign.xcodeproj` no Xcode, definir seu Team em
-Signing & Capabilities e rodar. No simulador, o app mostra um **olho sintético**
-com vasos assimétricos e um slider roxo de "ciclotorção simulada" para treinar o registro.
+No iPhone físico: abrir `ToricAlign.xcodeproj` no Xcode, trocar o Team em
+Signing & Capabilities (o `project.yml` já traz um `DEVELOPMENT_TEAM`), conectar o
+aparelho e rodar. Com Apple ID gratuito o app para de abrir depois de 7 dias — reinstalar
+pelo Xcode. Mínimo iOS 17, só iPhone, só paisagem.
+
+No simulador não há câmera: o app desenha um **olho sintético** com vasos assimétricos, e
+a tela de cirurgia ganha um slider roxo de "ciclotorção simulada" (±15°) para treinar o
+registro sem paciente.
+
+O ícone é gerado por código e versionado:
+
+```bash
+swift Tools/GenerateAppIcon.swift \
+  ToricAlign/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon1024.png
+```
+
+Sai um PNG 1024×1024 — íris, anel-transferidor, eixo alvo verde a 105° e três marcos de
+vasos: o próprio overlay cirúrgico virado marca.
 
 ## Validação sugerida (primeiros casos)
 

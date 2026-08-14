@@ -35,7 +35,7 @@ struct CaseDetailView: View {
                     if let target = surgicalCase.targetAxisDeg {
                         LabeledContent("Eixo alvo", value: String(format: "%.1f°", target))
                     } else {
-                        LabeledContent("Eixo alvo", value: "definir no Planejamento")
+                        LabeledContent("Eixo alvo", value: "Definir no Planejamento")
                     }
                     if let incision = surgicalCase.incisionAxisDeg {
                         LabeledContent("Incisão", value: String(format: "%.0f°", incision))
@@ -62,7 +62,7 @@ struct CaseDetailView: View {
                         ReferenceMarkingView(caseID: surgicalCase.id)
                     } label: {
                         StepLabel(number: 2, title: "Marcar referência",
-                                  subtitle: "Limbo, vasos e eixo alvo",
+                                  subtitle: "Limbo e vasos perilímbicos",
                                   done: !(surgicalCase.reference?.landmarks.isEmpty ?? true),
                                   systemImage: "smallcircle.circle")
                     }
@@ -128,8 +128,8 @@ struct CaseDetailView: View {
                 switch result {
                 case .success:
                     exportResultMessage = "Caso salvo. No outro iPhone: Importar (tela inicial) ou Arquivos > iCloud Drive."
-                case .failure(let error):
-                    exportResultMessage = "Falha ao salvar: \(error.localizedDescription)"
+                case .failure:
+                    exportResultMessage = "Não foi possível salvar o arquivo. Escolha uma pasta do iCloud Drive e tente de novo."
                 }
             }
             .alert("iCloud Drive", isPresented: Binding(

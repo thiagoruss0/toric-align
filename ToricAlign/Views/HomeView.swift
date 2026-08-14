@@ -103,10 +103,10 @@ struct HomeView: View {
             if let imported = store.importPackage(package) {
                 importMessage = "Caso \"\(imported.patientName)\" (\(imported.eye.rawValue)) importado com a referência."
             } else {
-                importMessage = "Falha ao importar o caso."
+                importMessage = "Não foi possível importar o caso. Exporte o arquivo .toricase de novo no iPhone de origem."
             }
         } catch {
-            importMessage = "Arquivo inválido: \(error.localizedDescription)"
+            importMessage = "Arquivo .toricase inválido ou incompleto. Exporte o caso de novo no iPhone de origem e tente importar outra vez."
         }
     }
 
@@ -163,7 +163,7 @@ private struct CaseRow: View {
                     if let target = surgicalCase.targetAxisDeg {
                         Text(String(format: "Alvo %.1f°", target))
                     } else {
-                        Text("Sem eixo (planejamento)")
+                        Text("Sem eixo alvo")
                     }
                     if surgicalCase.reference != nil {
                         Label("Referência OK", systemImage: "checkmark.circle.fill")

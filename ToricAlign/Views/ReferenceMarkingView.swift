@@ -190,7 +190,7 @@ struct ReferenceMarkingView: View {
 
             Spacer()
 
-            Text("Arraste = centro · Slider = raio · Pinça = zoom · Toque = marco")
+            Text("Arraste = centro · Pinça = zoom · Toque = marco de vaso")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .padding(8)

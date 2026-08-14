@@ -185,6 +185,15 @@ final class CameraService: NSObject, ObservableObject {
             completion(nil)
             return
         }
+        // Sem conexão de vídeo ativa — permissão negada, ou disparador tocado
+        // antes de a sessão terminar de configurar (a configuração roda async
+        // na sessionQueue) — o AVCapturePhotoOutput aborta com exceção
+        // Objective-C, que o Swift não captura. Devolve nil, o mesmo caminho
+        // que a tela de captura já trata.
+        guard photoOutput.connection(with: .video)?.isActive == true else {
+            completion(nil)
+            return
+        }
         photoCompletion = completion
         let settings = AVCapturePhotoSettings()
         photoOutput.capturePhoto(with: settings, delegate: self)
