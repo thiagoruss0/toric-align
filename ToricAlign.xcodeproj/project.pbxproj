@@ -26,6 +26,7 @@
 		B90F03A346A016BB7EBD2BB1 /* CameraPreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1449BDA65A208EDAECA07271 /* CameraPreviewView.swift */; };
 		C9CDBF2AD058A2EA9FB48602 /* SurgeryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A01C49BDBA5B4A78D87491B /* SurgeryView.swift */; };
 		E71C5FBACCC10F4A1004B7EB /* ReferenceMarkingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4E5B0F213C4B3D387741996 /* ReferenceMarkingView.swift */; };
+		EB86E0872847B9C66CA20BBA /* CaseEyeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F5C75F3FAEA0FE6B6120630 /* CaseEyeTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -43,6 +44,7 @@
 		1449BDA65A208EDAECA07271 /* CameraPreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraPreviewView.swift; sourceTree = "<group>"; };
 		162C9D03C2F73B8362962443 /* VesselRegistrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VesselRegistrationTests.swift; sourceTree = "<group>"; };
 		193C65C0426D25595D3C0E12 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		1F5C75F3FAEA0FE6B6120630 /* CaseEyeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaseEyeTests.swift; sourceTree = "<group>"; };
 		41949379E5195E642F332280 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		45086ED33BFA52EEE41D71A2 /* CameraService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraService.swift; sourceTree = "<group>"; };
 		533B49D201A123AF5AE2A986 /* ToricAlign.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ToricAlign.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -125,6 +127,7 @@
 		CEE49D202356FC492D5CC252 /* ToricAlignTests */ = {
 			isa = PBXGroup;
 			children = (
+				1F5C75F3FAEA0FE6B6120630 /* CaseEyeTests.swift */,
 				162C9D03C2F73B8362962443 /* VesselRegistrationTests.swift */,
 			);
 			path = ToricAlignTests;
@@ -254,6 +257,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				EB86E0872847B9C66CA20BBA /* CaseEyeTests.swift in Sources */,
 				B05751B00FE041059D7B129B /* VesselRegistrationTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

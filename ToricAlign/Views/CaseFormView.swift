@@ -9,17 +9,29 @@ struct CaseFormView: View {
 
     @State var surgicalCase: SurgicalCase
     var isNew: Bool
+    @FocusState private var nameFocused: Bool
 
     var body: some View {
         Form {
-            Section("Paciente") {
-                TextField("Nome ou iniciais", text: $surgicalCase.patientName)
+            // O olho vem ANTES do nome de propósito: em paisagem o teclado
+            // cobre metade da tela. Assim o seletor é a primeira coisa visível
+            // ao abrir a folha, antes de o teclado subir; com o teclado aberto
+            // ele sobe para o topo e fica parcialmente sob a barra de navegação
+            // translúcida, e o botão "Concluído" devolve o formulário inteiro.
+            Section("Olho a operar") {
                 Picker("Olho", selection: $surgicalCase.eye) {
                     ForEach(Eye.allCases) { eye in
                         Text(eye.rawValue).tag(eye)
                     }
                 }
                 .pickerStyle(.segmented)
+            }
+
+            Section("Paciente") {
+                TextField("Nome ou iniciais", text: $surgicalCase.patientName)
+                    .focused($nameFocused)
+                    .submitLabel(.done)
+                    .onSubmit { nameFocused = false }
             }
 
             Section {
@@ -29,7 +41,14 @@ struct CaseFormView: View {
             }
         }
         .navigationTitle(isNew ? "Novo caso" : "Editar caso")
+        .scrollDismissesKeyboard(.interactively)
         .toolbar {
+            // Sem este botão, em paisagem o teclado fica sem saída óbvia e
+            // esconde o restante do formulário.
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Concluído") { nameFocused = false }
+            }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Salvar") {
                     store.upsert(surgicalCase)
