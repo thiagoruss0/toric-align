@@ -8,8 +8,8 @@ microscópio cirúrgico e na lâmpada de fenda.
 > nem biometria. Validar contra método padrão (caneta/Mendez) nos primeiros casos.
 > Distribuição comercial exigiria registro como software-dispositivo médico (ANVISA).
 
-Estado: **v0.3.3** (marca do último commit, `a69dffa`, 2026-08-13). iOS 17+, só iPhone,
-só paisagem, 3 testes de unidade.
+Estado: **v0.3.6** (marca do último commit, `e68aa1a`, 2026-08-17). iOS 17+, só iPhone,
+só paisagem, 9 testes de unidade.
 
 ## Por que existe (evidência)
 
@@ -101,10 +101,12 @@ de referência — um anel de Mendez digital para conferência rápida.
 | Critério | Estado |
 |---|---|
 | Compila para o simulador (olho sintético) | ✅ verificado 2026-08-13 (`BUILD SUCCEEDED`, iPhone 17 Pro) |
-| Testes de unidade do registro automático | ✅ 3/3 passando (2026-08-13) |
+| Testes de unidade | ✅ 9/9 passando (2026-08-17) |
+| Recusa registro com rotação fora da janela de busca | ✅ verificado — 137 casos de borda, todos com confiança baixa |
 | Caso mínimo (nome + olho); eixo só no planejamento | ✅ implementado |
 | Fluxo em 4 passos: referência → marcação → planejamento → cirurgia | ✅ implementado |
-| Instalação e execução em iPhone 12 Pro (lâmpada) e 14 Pro (microscópio) | ✅ verificado 2026-08-13 |
+| Instalação e execução em iPhone 12 Pro (lâmpada) | ✅ v0.3.6 instalada 2026-08-17 |
+| Instalação em iPhone 14 Pro (microscópio) | ⚠️ **parado na v0.3.5** — sem a correção da janela |
 | Orientação da câmera acompanha a interface | ✅ verificado em hardware |
 | Estabilização por twist no eixo da câmera | ✅ verificado em hardware — overlay fica parado ao girar o iPhone |
 | Transferência de caso entre iPhones (AirDrop e iCloud Drive) | ✅ verificada em campo, consultório → centro cirúrgico |
@@ -120,7 +122,7 @@ de referência — um anel de Mendez digital para conferência rápida.
 | Validação clínica vs marcação manual (≥ 40 olhos) | ⏳ pendente — protocolo no rodapé |
 
 O bundle ainda reporta `CFBundleShortVersionString` **1.0**: o `Info.plist` traz a versão
-fixa e não lê o `MARKETING_VERSION` do projeto (0.3.0). O **v0.3.3** é a marca do commit.
+fixa e não lê o `MARKETING_VERSION` do projeto (0.3.0). O **v0.3.6** é a marca do commit.
 
 ## Registro automático (v2)
 
@@ -133,13 +135,26 @@ Fluxo na cirurgia: alinhe o círculo ao limbo (arrastar + pinça), depois toque 
    (resposta "vermelhidão" R − (G+B)/2, normalizada por anel contra iluminação);
 3. correlaciona as assinaturas numa janela de **±15°** ao redor da rotação atual
    (a ciclotorção publicada chega a ±12°) com refinamento subgrau;
-4. aplica a rotação só se a confiança for média/alta; senão avisa e mantém o manual.
+4. aplica a rotação só se a confiança for média/alta; senão avisa e mantém o manual;
+5. **pico na borda da janela ⇒ confiança baixa, sempre.** Se a ciclotorção real cai
+   fora dos ±15°, o pico encosta no limite e o número devolvido seria a borda, não um
+   casamento: um caso medido daria **42,5° de erro aplicado em verde**. Acima de 15°
+   não é ciclotorção fisiológica — é montagem girada ou círculo mal posto —, então a
+   resposta honesta é recusar e pedir ajuste manual.
 
 O algoritmo resolve **só a rotação** — centro e escala continuam por conta do cirurgião.
 O ajuste manual é a verdade final; Auto é um assistente, como no VERION. Os testes de
 unidade (`ToricAlignTests`) exigem recuperar rotações conhecidas de −12° a +12° com erro
-≤ 0,75°, acertar com a janela de busca deslocada (centro em +6° para um olho a +9°) e
-devolver `nil` — não um palpite — em imagem sem textura.
+≤ 0,75°, acertar com a janela de busca deslocada (centro em +6° para um olho a +9°),
+devolver `nil` — não um palpite — em imagem sem textura, recusar toda rotação fora da
+janela (137 casos de borda) e continuar aceitando registros bons dentro dela.
+
+**Ponderar a correlação pelos marcos do cirurgião foi implementado, medido e removido.**
+Em quatro rodadas de crítica cega não demonstrou ganho de precisão (empate dentro do
+ruído em imagem sintética) e abriu três caminhos distintos para elevar indevidamente a
+confiança: número de correlação acima de 1, promoção de grau e inflação da margem. Os
+marcos seguem valendo como âncora visual para o ajuste manual — que é onde provaram
+servir. Decisão de 2026-08-17, commit `e68aa1a`.
 
 ## Rodar
 
@@ -150,7 +165,7 @@ cd toric-align && xcodegen generate
 xcodebuild -project ToricAlign.xcodeproj -scheme ToricAlign \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro' build
 
-# testes (3/3): o alvo de teste não tem Info.plist próprio, o flag gera um
+# testes (9/9): o alvo de teste não tem Info.plist próprio, o flag gera um
 xcodebuild -project ToricAlign.xcodeproj -scheme ToricAlign \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
   GENERATE_INFOPLIST_FILE=YES test
