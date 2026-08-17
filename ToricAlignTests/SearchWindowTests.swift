@@ -67,6 +67,8 @@ final class SearchWindowTests: XCTestCase {
                 edgeCases += 1
                 XCTAssertEqual(result.quality, .baixa,
                                "rotação real \(trueShift)° fora da janela devolveu \(result.rotationDeg)° com confiança \(result.quality.rawValue)")
+                XCTAssertTrue(result.outsideSearchWindow,
+                              "a recusa precisa vir marcada como fora da janela, para a tela dar a instrução certa")
             }
         }
         print("MEDIDO rotação fora da janela — casos de borda: \(edgeCases) de 200")
@@ -99,6 +101,48 @@ final class SearchWindowTests: XCTestCase {
         }
         XCTAssertGreaterThan(trusted, 80,
                              "a guarda de borda está recusando registros bons dentro da janela")
+    }
+
+    /// A mensagem na tela manda "girar o overlay para perto do eixo e tocar em
+    /// Auto de novo". Este teste prova que essa instrução funciona: recentrar a
+    /// janela recupera o caso que foi recusado.
+    func testRecenteringTheWindowRecoversARefusedRegistration() throws {
+        var rng = Rng(state: 24_680)
+        var recovered = 0
+        var refused = 0
+
+        for _ in 0..<60 {
+            let vessels = (0..<4).map { _ in rng.next() * 360 }
+            let trueShift = (rng.next() < 0.5 ? -1.0 : 1.0) * (20 + rng.next() * 8)
+            let reference = ringSignal(vessels: vessels)
+            var live = [Double](repeating: 0, count: 360)
+            for bin in 0..<360 {
+                let source = ((bin - Int(trueShift.rounded())) % 360 + 360) % 360
+                live[bin] = reference[source] + 0.03 * rng.gaussian()
+            }
+
+            guard let first = VesselRegistration.correlate(
+                reference: reference, live: live,
+                searchCenterDeg: 0, searchHalfWidthDeg: 15),
+                  first.outsideSearchWindow else { continue }
+            refused += 1
+
+            // O cirurgião gira até perto e toca Auto de novo: a janela passa a
+            // ficar centrada no novo ajuste manual.
+            let manual = trueShift.rounded()
+            guard let second = VesselRegistration.correlate(
+                reference: reference, live: live,
+                searchCenterDeg: manual, searchHalfWidthDeg: 15) else { continue }
+            if !second.outsideSearchWindow, second.quality != .baixa,
+               abs(second.rotationDeg - trueShift.rounded()) < 1.5 {
+                recovered += 1
+            }
+        }
+
+        print("MEDIDO recuperação — recusados: \(refused) · recuperados ao recentrar: \(recovered)")
+        XCTAssertGreaterThan(refused, 30, "a varredura precisa produzir recusas para o teste valer")
+        XCTAssertGreaterThan(Double(recovered), Double(refused) * 0.8,
+                             "recentrar a janela não recuperou a maioria: \(recovered) de \(refused)")
     }
 
     /// Valores de referência do commit 6d7ff8e no caso limpo (pico bem dentro

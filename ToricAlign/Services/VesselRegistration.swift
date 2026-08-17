@@ -38,6 +38,11 @@ enum VesselRegistration {
         /// Margem sobre o segundo pico não adjacente.
         let margin: Double
         let quality: Quality
+        /// O pico encostou na borda da janela de busca: a rotação verdadeira
+        /// provavelmente está FORA dela e o valor devolvido é o limite, não um
+        /// casamento. Distingue esta recusa da recusa por falta de textura —
+        /// as duas viram `.baixa`, mas a ação do cirurgião é diferente.
+        let outsideSearchWindow: Bool
     }
 
     static let defaultRadialFractions: [Double] = [1.08, 1.16, 1.24, 1.32, 1.40]
@@ -111,6 +116,10 @@ enum VesselRegistration {
 
     /// Correlação circular normalizada em deslocamentos inteiros + pico
     /// refinado por parábola. Exposta para testes.
+    ///
+    /// Pré-condição: `searchHalfWidthDeg` precisa ser largo o bastante para o
+    /// pico verdadeiro cair no interior — com janela estreita quase todo pico é
+    /// borda e a guarda recusaria tudo. O app usa 15°.
     static func correlate(reference: [Double], live: [Double],
                           searchCenterDeg: Double,
                           searchHalfWidthDeg: Double) -> Result? {
@@ -159,10 +168,11 @@ enum VesselRegistration {
 
         // Pico na BORDA da janela = a rotação verdadeira provavelmente está
         // FORA dela, e o número devolvido é o limite da busca, não um
-        // casamento. Um caso medido: rotação real −27,5° devolvia +15,0° com
-        // confiança alta — 42,5° de erro aplicados em verde. Fora da faixa
-        // fisiológica de ciclotorção a resposta honesta é "não casei; ajuste
-        // manualmente", então a confiança nunca passa de baixa aqui.
+        // casamento. A janela é ±searchHalfWidthDeg em torno de
+        // `searchCenterDeg` (o ajuste atual do cirurgião), não em torno de
+        // zero. Um caso medido: rotação real −27,5° devolvia +15,0° com
+        // confiança alta — 42,5° de erro aplicados em verde. A resposta honesta
+        // é recusar; recentrar a janela e repetir recupera a maioria dos casos.
         let peakAtWindowEdge = peakIdx == 0 || peakIdx == scores.count - 1
 
         let quality: Quality
@@ -177,7 +187,8 @@ enum VesselRegistration {
         }
 
         return Result(rotationDeg: refined, peakCorrelation: peak,
-                      margin: margin, quality: quality)
+                      margin: margin, quality: quality,
+                      outsideSearchWindow: peakAtWindowEdge)
     }
 
     private static func normalized(_ signal: [Double]) -> [Double]? {

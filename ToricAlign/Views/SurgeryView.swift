@@ -460,7 +460,14 @@ struct SurgeryView: View {
                     autoMessageIsWarning = true
                     return
                 }
-                if result.quality == .baixa {
+                if result.outsideSearchWindow {
+                    // Recusa por rotação fora da janela: o número de correlação
+                    // pode até estar alto, então mostrá-lo aqui pareceria bug e
+                    // convidaria a aplicar o limite da janela. A ação que
+                    // recupera o caso é aproximar no dedo e repetir.
+                    autoMessage = "Rotação fora da janela de busca — gire o overlay para perto do eixo e toque em Auto de novo"
+                    autoMessageIsWarning = true
+                } else if result.quality == .baixa {
                     autoMessage = String(format: "Confiança baixa (r=%.2f) — mantenha o ajuste manual",
                                          result.peakCorrelation)
                     autoMessageIsWarning = true
