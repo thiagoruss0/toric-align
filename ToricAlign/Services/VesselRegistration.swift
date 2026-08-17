@@ -13,6 +13,11 @@ import CoreGraphics
 /// resolução subgraduada. Pré-requisito: o círculo do limbo já posicionado
 /// corretamente nas duas imagens (o cirurgião ajusta posição/escala; o
 /// algoritmo resolve SÓ a rotação).
+///
+/// Ponderar a correlação pelos marcos do cirurgião foi implementado, medido e
+/// REMOVIDO: em quatro rounds de crítica não demonstrou ganho de precisão e
+/// abriu três caminhos distintos para elevar indevidamente a confiança. Os
+/// marcos seguem servindo como âncora visual para o ajuste manual.
 enum VesselRegistration {
 
     struct LimbusCircle {
@@ -152,8 +157,18 @@ enum VesselRegistration {
             .max() ?? -1
         let margin = peak - rival
 
+        // Pico na BORDA da janela = a rotação verdadeira provavelmente está
+        // FORA dela, e o número devolvido é o limite da busca, não um
+        // casamento. Um caso medido: rotação real −27,5° devolvia +15,0° com
+        // confiança alta — 42,5° de erro aplicados em verde. Fora da faixa
+        // fisiológica de ciclotorção a resposta honesta é "não casei; ajuste
+        // manualmente", então a confiança nunca passa de baixa aqui.
+        let peakAtWindowEdge = peakIdx == 0 || peakIdx == scores.count - 1
+
         let quality: Quality
-        if peak >= 0.55 && margin >= 0.08 {
+        if peakAtWindowEdge {
+            quality = .baixa
+        } else if peak >= 0.55 && margin >= 0.08 {
             quality = .alta
         } else if peak >= 0.30 && margin >= 0.03 {
             quality = .media

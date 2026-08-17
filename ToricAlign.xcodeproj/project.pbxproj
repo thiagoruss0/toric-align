@@ -14,6 +14,7 @@
 		183B7168C3B67BCB2B17540B /* CameraService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45086ED33BFA52EEE41D71A2 /* CameraService.swift */; };
 		1FD4B9BE68A644C29B132AA8 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C79082C45F6182F244F51513 /* HomeView.swift */; };
 		3BF1B9DD2F2F5677E3B55880 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 193C65C0426D25595D3C0E12 /* Assets.xcassets */; };
+		44FBEB86492BDB9B65916BBA /* SearchWindowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 731C55FA1EB5683009F24483 /* SearchWindowTests.swift */; };
 		4B929186F0CA6C40613DCD83 /* ProtractorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 673E03987ABB2C0837EC4C85 /* ProtractorView.swift */; };
 		5F225A423EC70C4CC540E84E /* ToricAlignApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BD47E6E064EF9D8ACDB72B3 /* ToricAlignApp.swift */; };
 		74D9484C8848E00936DB081E /* CaseTransfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D744FD2F2C4BF768FE341AA6 /* CaseTransfer.swift */; };
@@ -53,6 +54,7 @@
 		673E03987ABB2C0837EC4C85 /* ProtractorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProtractorView.swift; sourceTree = "<group>"; };
 		6A01C49BDBA5B4A78D87491B /* SurgeryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SurgeryView.swift; sourceTree = "<group>"; };
 		705A9E42D64A9ED835243595 /* CaseStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaseStore.swift; sourceTree = "<group>"; };
+		731C55FA1EB5683009F24483 /* SearchWindowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchWindowTests.swift; sourceTree = "<group>"; };
 		75C7D51EDA8168548B08AF30 /* PlanningView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanningView.swift; sourceTree = "<group>"; };
 		81EE12D4AFB27EAB24C4E1B3 /* ReferenceCaptureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReferenceCaptureView.swift; sourceTree = "<group>"; };
 		8BD47E6E064EF9D8ACDB72B3 /* ToricAlignApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToricAlignApp.swift; sourceTree = "<group>"; };
@@ -128,6 +130,7 @@
 			isa = PBXGroup;
 			children = (
 				1F5C75F3FAEA0FE6B6120630 /* CaseEyeTests.swift */,
+				731C55FA1EB5683009F24483 /* SearchWindowTests.swift */,
 				162C9D03C2F73B8362962443 /* VesselRegistrationTests.swift */,
 			);
 			path = ToricAlignTests;
@@ -258,6 +261,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				EB86E0872847B9C66CA20BBA /* CaseEyeTests.swift in Sources */,
+				44FBEB86492BDB9B65916BBA /* SearchWindowTests.swift in Sources */,
 				B05751B00FE041059D7B129B /* VesselRegistrationTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

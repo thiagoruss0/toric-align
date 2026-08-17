@@ -444,6 +444,7 @@ struct SurgeryView: View {
         let searchCenter = totalRotation
         let angleOffset: Double = flip180 ? 180 : 0
 
+
         autoBusy = true
         autoMessage = nil
         Task.detached(priority: .userInitiated) {
