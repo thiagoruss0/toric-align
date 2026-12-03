@@ -36,6 +36,16 @@ struct CaseDetailView: View {
         return "Eixo final da LIO, marca manual, cilindro residual"
     }
 
+    private func surgerySubtitle(for surgicalCase: SurgicalCase) -> String {
+        guard let intraop = surgicalCase.intraop else {
+            return "Overlay no microscópio · paciente deitado"
+        }
+        let auto = intraop.autoUsed
+            ? String(format: "Auto aceito (r=%.2f)", intraop.autoCorrelation ?? 0)
+            : "sem Auto"
+        return String(format: "Rotação gravada %+.1f° · %@", intraop.appliedRotationDeg, auto)
+    }
+
     var body: some View {
         if let surgicalCase {
             List {
@@ -52,6 +62,11 @@ struct CaseDetailView: View {
                     }
                     if !surgicalCase.lensNote.isEmpty {
                         LabeledContent("LIO", value: surgicalCase.lensNote)
+                    }
+                    if let intraop = surgicalCase.intraop {
+                        LabeledContent("Rotação na cirurgia",
+                                       value: String(format: "%+.1f° · %@", intraop.appliedRotationDeg,
+                                                     intraop.autoUsed ? "Auto" : "manual"))
                     }
                     if let deviation = surgicalCase.axisDeviationDeg {
                         LabeledContent("Desvio app → LIO", value: String(format: "%+.1f°", deviation))
@@ -95,8 +110,8 @@ struct CaseDetailView: View {
                         SurgeryView(surgicalCase: surgicalCase)
                     } label: {
                         StepLabel(number: 4, title: "Cirurgia",
-                                  subtitle: "Overlay no microscópio · paciente deitado",
-                                  done: false,
+                                  subtitle: surgerySubtitle(for: surgicalCase),
+                                  done: surgicalCase.intraop != nil,
                                   systemImage: "scope")
                     }
 

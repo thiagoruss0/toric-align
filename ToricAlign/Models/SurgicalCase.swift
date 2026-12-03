@@ -52,6 +52,27 @@ struct OutcomeData: Codable, Equatable, Hashable {
     var notes: String
 }
 
+/// Registro do passo 4 — o que o app fez na cirurgia. Gravado pelo botão
+/// "Gravar" da tela de cirurgia quando o cirurgião dá o overlay por alinhado.
+/// É a covariável da validação: quanta rotação o app aplicou e se ela veio do
+/// registro automático dos vasos ou da mão.
+struct IntraopData: Codable, Equatable, Hashable {
+    /// Rotação total aplicada ao overlay (graus, anti-horário positivo), em
+    /// (−180°, 180°]: ciclotorção + giro da montagem.
+    var appliedRotationDeg: Double
+    /// O registro automático foi aceito (aplicado ao overlay) nesta cirurgia.
+    var autoUsed: Bool
+    /// Rotação que o Auto propôs, quando aceito.
+    var autoRotationDeg: Double?
+    /// Correlação de pico (r) do Auto aceito.
+    var autoCorrelation: Double?
+    /// Confiança do Auto aceito ("alta" ou "media", como o algoritmo nomeia).
+    var autoQuality: String?
+    /// Estabilização por giroscópio ligada no momento da gravação.
+    var gyroStabilized: Bool
+    var recordedAt: Date
+}
+
 struct SurgicalCase: Codable, Identifiable, Equatable, Hashable {
     var id = UUID()
     var patientName: String
@@ -70,6 +91,9 @@ struct SurgicalCase: Codable, Identifiable, Equatable, Hashable {
     /// Passo 5. Ausente nos casos gravados até a 0.3.7 (chave opcional no
     /// JSON), por isso `cases.json` e `.toricase` antigos continuam abrindo.
     var outcome: OutcomeData?
+    /// Passo 4, gravado na cirurgia. Opcional pelo mesmo motivo: casos até a
+    /// 0.3.8 não têm a chave.
+    var intraop: IntraopData?
 
     /// Desvio assinado entre o eixo alvo e o eixo em que a LIO ficou, em
     /// [−90°, +90°) — positivo = LIO anti-horária ao alvo. Só existe com
@@ -83,6 +107,13 @@ struct SurgicalCase: Codable, Identifiable, Equatable, Hashable {
     var manualDeviationDeg: Double? {
         guard let target = targetAxisDeg, let manual = outcome?.manualAxisDeg else { return nil }
         return AxisMath.signedDifferenceDeg(from: target, to: manual)
+    }
+
+    /// Quanto o cirurgião corrigiu à mão depois do Auto (aplicada − proposta),
+    /// em (−180°, 180°]. Só existe quando o Auto foi aceito.
+    var autoCorrectionDeg: Double? {
+        guard let intraop, let auto = intraop.autoRotationDeg else { return nil }
+        return AxisMath.normalizedRotationDeg(intraop.appliedRotationDeg - auto)
     }
 
     static func empty() -> SurgicalCase {

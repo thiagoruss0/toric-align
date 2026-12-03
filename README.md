@@ -8,7 +8,7 @@ microscópio cirúrgico e na lâmpada de fenda.
 > nem biometria. Validar contra método padrão (caneta/Mendez) nos primeiros casos.
 > Distribuição comercial exigiria registro como software-dispositivo médico (ANVISA).
 
-Estado: **v0.3.8** (`MARKETING_VERSION`; último commit `347d8f2`, v0.3.7, 2026-08-17).
+Estado: **v0.3.9** (`MARKETING_VERSION`; último commit `e88b8e8`, v0.3.8, 2026-12-03).
 iOS 17+, só iPhone, só paisagem, 15 testes de unidade.
 
 ## Por que existe (evidência)
@@ -71,6 +71,9 @@ antes da biometria. Dentro do caso, cinco passos:
    **Estabilizar**: usa o giroscópio para manter o overlay parado se o iPhone/microscópio
    girar; o alinhamento visual é sempre a verdade, e qualquer ajuste manual re-zera a
    referência do giro.
+   **Gravar** guarda no caso o que o app fez: a rotação aplicada, se o **Auto** (registro
+   dos vasos) foi aceito e com que confiança, e se o giroscópio estava ligado. O passo 4
+   passa a marcar concluído e essas covariáveis saem no CSV da validação junto com o pós-op.
 5. **Resultado pós-operatório** — lâmpada de fenda, pupila **dilatada**, marcas da LIO
    visíveis: o **eixo final da LIO** (0–180°, passo 0,5°, com botões finos), a **marca
    manual** (caneta/Mendez) se a cirurgia também foi marcada assim, o **cilindro residual**
@@ -111,12 +114,13 @@ de referência — um anel de Mendez digital para conferência rápida.
 |---|---|
 | Compila para o simulador (olho sintético) | ✅ verificado 2026-12-03 (`BUILD SUCCEEDED`, Xcode 27.2, iPhone 17 Pro) |
 | Testes de unidade | ✅ 15/15 passando (2026-12-03, Xcode 27.2) |
-| Bundle reporta a versão do projeto (`CFBundleShortVersionString`) | ✅ verificado 2026-12-03 — o app compilado reporta 0.3.8 |
+| Bundle reporta a versão do projeto (`CFBundleShortVersionString`) | ✅ verificado 2026-12-03 — o app compilado reporta 0.3.9 (simulador e aparelho) |
 | Recusa registro com rotação fora da janela de busca | ✅ verificado — 137 casos de borda, todos com confiança baixa |
 | Caso mínimo (nome + olho); eixo só no planejamento | ✅ implementado |
 | Fluxo em 5 passos: referência → marcação → planejamento → cirurgia → resultado pós-op | ✅ implementado |
 | Registro de validação por caso (passo 5): desvio no círculo de 180°, resumo na tela inicial, CSV | ✅ verificado 2026-12-03 — 5 testes (desvio, resumo, CSV, transferência, casos antigos) e simulador com `-demo-outcome` |
-| Instalação e execução em iPhone 12 Pro (lâmpada) | ⚠️ v0.3.6 instalada 2026-08-17 — assinatura gratuita de 7 dias já vencida; **reinstalar** |
+| Cirurgia gravada no caso (passo 4, **Gravar**): rotação aplicada, Auto aceito com confiança, giroscópio; oito colunas no CSV | ✅ verificado 2026-12-03 — testes (transferência, casos antigos, resumo, CSV) e simulador: Auto +8,0° (r=0,76) → Gravar → `cases.json` com `intraop` |
+| Instalação e execução em iPhone 12 Pro (lâmpada) | ✅ v0.3.9 instalada 2026-12-03 por `devicectl` (pareamento + `xcodebuild -destination generic/platform=iOS -allowProvisioningUpdates`); abrir exige confiar o perfil do desenvolvedor em Ajustes na primeira vez; assinatura gratuita vence em 7 dias |
 | Instalação em iPhone 14 Pro (microscópio) | ⚠️ **parado na v0.3.5** — sem a correção da janela; assinatura também vencida; **reinstalar** |
 | Orientação da câmera acompanha a interface | ✅ verificado em hardware |
 | Estabilização por twist no eixo da câmera | ✅ verificado em hardware — overlay fica parado ao girar o iPhone |
@@ -218,14 +222,20 @@ inicial em **Exportar CSV da validação** (`Services/Validation.swift`):
 - dialeto do Excel em português: `;` separa, vírgula decimal, UTF-8 com BOM; datas
   `AAAA-MM-DD`; nome com `;` ou aspas vai entre aspas (RFC 4180);
 - colunas: `id; paciente; olho; caso_criado_em; eixo_alvo; incisao; lio; eixo_final_lio;
-  desvio_app; eixo_marca_manual; desvio_manual; cilindro_residual_d; medido_em; observacoes`.
+  desvio_app; eixo_marca_manual; desvio_manual; cilindro_residual_d; medido_em; observacoes`
+  e, desde a 0.3.9, as covariáveis da cirurgia (passo 4; vazias se **Gravar** não foi
+  tocado): `rotacao_aplicada; auto_usado; auto_rotacao; auto_correlacao; auto_confianca;
+  correcao_pos_auto; giroscopio; cirurgia_em`.
   `desvio_app` = eixo final − alvo e `desvio_manual` = marca manual − alvo, ambos
-  assinados e dobrados em [−90°, +90°).
+  assinados e dobrados em [−90°, +90°). `rotacao_aplicada` é o giro total do overlay
+  (ciclotorção + montagem) em (−180°, 180°]; `correcao_pos_auto` = aplicada − proposta
+  pelo Auto, o quanto o cirurgião corrigiu à mão depois do registro automático.
 
 O CSV leva o nome do paciente como foi digitado no caso (nome ou iniciais) e sai pela
 folha de compartilhamento — AirDrop, Arquivos/iCloud Drive, e-mail — por escolha do
 cirurgião, como o `.toricase`. O resultado também viaja dentro do `.toricase`; arquivos
-e `cases.json` gravados até a 0.3.7 continuam abrindo, com o resultado vazio.
+e `cases.json` gravados até a 0.3.7 continuam abrindo, com o resultado vazio (e os da
+0.3.8, sem a cirurgia gravada).
 
 No simulador, `-demo-case -demo-outcome` cria o caso Demo já com resultado (desvio
 +2,5°, marca manual a −4°, cilindro 0,50 D) e fica na tela inicial com o resumo.

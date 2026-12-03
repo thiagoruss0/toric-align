@@ -98,11 +98,9 @@ final class MotionService: ObservableObject {
         manager.stopDeviceMotionUpdates()
     }
 
-    /// Normaliza para o intervalo (-180, 180].
+    /// Normaliza para o intervalo (-180, 180]. A conta vive em `AxisMath`,
+    /// que o modelo também usa; aqui fica só o nome que a tela já conhece.
     static func normalizeDeg(_ deg: Double) -> Double {
-        var d = deg.truncatingRemainder(dividingBy: 360)
-        if d > 180 { d -= 360 }
-        if d <= -180 { d += 360 }
-        return d
+        AxisMath.normalizedRotationDeg(deg)
     }
 }

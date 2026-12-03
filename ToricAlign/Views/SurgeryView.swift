@@ -46,6 +46,9 @@ struct SurgeryView: View {
     @State private var autoBusy = false
     @State private var autoMessage: String? = nil
     @State private var autoMessageIsWarning = false
+    /// Último resultado do Auto que foi aceito (aplicado ao overlay). Vai
+    /// para o caso em "Gravar" como covariável da validação.
+    @State private var acceptedAuto: VesselRegistration.Result? = nil
 
     // Gestos (padrão base + delta).
     @State private var dragStart: CGPoint? = nil
@@ -234,6 +237,21 @@ struct SurgeryView: View {
             }
             .toggleStyle(.button)
             .tint(.cyan)
+
+            // "Gravar": guarda no caso a rotação aplicada e se o Auto entrou,
+            // as covariáveis que o CSV da validação leva junto com o pós-op.
+            if surgicalCase != nil {
+                Button {
+                    recordIntraop()
+                } label: {
+                    Label("Gravar", systemImage: "checkmark.circle")
+                        .font(.caption.bold())
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 8)
+                        .background(.green.opacity(0.8), in: RoundedRectangle(cornerRadius: 10))
+                }
+                .buttonStyle(.plain)
+            }
         }
     }
 
@@ -395,6 +413,28 @@ struct SurgeryView: View {
         motion.setTwistBaseline()
     }
 
+    // MARK: gravação no caso (passo 4)
+
+    /// Grava no caso o que o app fez nesta cirurgia. Lê o caso atual do
+    /// store, não a cópia recebida na navegação, para não sobrescrever um
+    /// resultado pós-operatório gravado em outra tela.
+    private func recordIntraop() {
+        guard let surgicalCase,
+              var current = store.cases.first(where: { $0.id == surgicalCase.id }) else { return }
+        current.intraop = IntraopData(
+            appliedRotationDeg: totalRotation,
+            autoUsed: acceptedAuto != nil,
+            autoRotationDeg: acceptedAuto.map { MotionService.normalizeDeg($0.rotationDeg) },
+            autoCorrelation: acceptedAuto?.peakCorrelation,
+            autoQuality: acceptedAuto?.quality.rawValue,
+            gyroStabilized: gyroLocked,
+            recordedAt: Date())
+        store.upsert(current)
+        autoMessage = String(format: "Rotação %+.1f° gravada no caso · %@", totalRotation,
+                             acceptedAuto != nil ? "com Auto" : "sem Auto")
+        autoMessageIsWarning = false
+    }
+
     // MARK: registro automático (v2)
 
     /// Converte um ponto da tela para pixels do quadro da câmera
@@ -476,6 +516,7 @@ struct SurgeryView: View {
                     withAnimation(.easeInOut(duration: 0.4)) {
                         regRotation = MotionService.normalizeDeg(result.rotationDeg)
                     }
+                    acceptedAuto = result
                     autoMessage = String(format: "Registro automático: %+.1f° · confiança %@ (r=%.2f)",
                                          result.rotationDeg, result.quality.displayName,
                                          result.peakCorrelation)

@@ -29,4 +29,14 @@ enum AxisMath {
     static func estimatedToricLossPercent(forDeviationDeg deviation: Double) -> Double {
         min(100, abs(deviation) * (100.0 / 30.0))
     }
+
+    /// Normaliza uma rotação (giro do overlay, ciclotorção) para (−180°, 180°].
+    /// Círculo de 360°: ao contrário dos eixos de LIO, 0° e 180° aqui são giros
+    /// opostos, não o mesmo meridiano. `MotionService.normalizeDeg` delega aqui.
+    static func normalizedRotationDeg(_ deg: Double) -> Double {
+        var d = deg.truncatingRemainder(dividingBy: 360)
+        if d > 180 { d -= 360 }
+        if d <= -180 { d += 360 }
+        return d
+    }
 }

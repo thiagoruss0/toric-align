@@ -27,6 +27,12 @@ final class ValidationTests: XCTestCase {
         XCTAssertEqual(AxisMath.estimatedToricLossPercent(forDeviationDeg: -30), 100, accuracy: 1e-9)
         XCTAssertEqual(AxisMath.estimatedToricLossPercent(forDeviationDeg: 45), 100, accuracy: 1e-9,
                        "acima de 30° a perda satura em 100 %")
+
+        // Rotação do overlay (ciclotorção) vive no círculo de 360°, em (−180°, 180°].
+        XCTAssertEqual(AxisMath.normalizedRotationDeg(190), -170, accuracy: 1e-9)
+        XCTAssertEqual(AxisMath.normalizedRotationDeg(-180), 180, accuracy: 1e-9)
+        XCTAssertEqual(AxisMath.normalizedRotationDeg(180), 180, accuracy: 1e-9)
+        XCTAssertEqual(AxisMath.normalizedRotationDeg(-4.2), -4.2, accuracy: 1e-9)
     }
 
     /// O resultado registrado no iPhone da lâmpada de fenda tem de chegar
@@ -40,11 +46,19 @@ final class ValidationTests: XCTestCase {
                                   measuredAt: Date(timeIntervalSince1970: 1_700_000_000),
                                   notes: "pós-op 30 dias")
         surgicalCase.outcome = outcome
+        let intraop = IntraopData(appliedRotationDeg: 4.2, autoUsed: true,
+                                  autoRotationDeg: 4.0, autoCorrelation: 0.83,
+                                  autoQuality: "alta", gyroStabilized: true,
+                                  recordedAt: Date(timeIntervalSince1970: 1_699_000_000))
+        surgicalCase.intraop = intraop
 
         let data = try CaseTransfer.exportData(for: surgicalCase, image: nil)
         let package = try JSONDecoder().decode(CaseTransferPackage.self, from: data)
 
         XCTAssertEqual(package.surgicalCase.outcome, outcome)
+        XCTAssertEqual(package.surgicalCase.intraop, intraop)
+        XCTAssertEqual(package.surgicalCase.autoCorrectionDeg ?? .nan, 0.2, accuracy: 1e-9,
+                       "correção manual depois do Auto = aplicada − proposta")
         XCTAssertEqual(package.surgicalCase.axisDeviationDeg ?? .nan, 2.5, accuracy: 1e-9)
         XCTAssertEqual(package.surgicalCase.manualDeviationDeg ?? .nan, -4, accuracy: 1e-9)
     }
@@ -59,6 +73,8 @@ final class ValidationTests: XCTestCase {
 
         XCTAssertEqual(decoded.eye, .os)
         XCTAssertNil(decoded.outcome)
+        XCTAssertNil(decoded.intraop)
+        XCTAssertNil(decoded.autoCorrectionDeg)
         XCTAssertNil(decoded.axisDeviationDeg)
         XCTAssertNil(decoded.manualDeviationDeg)
     }
@@ -66,14 +82,22 @@ final class ValidationTests: XCTestCase {
     func testSummaryReportsMeanSDAndGoalShares() {
         // |desvios| 2, 4, 3 → média 3, DP amostral 1, ≤ 3° em 2 de 3;
         // cilindros 0,25 e 0,75 → ≤ 0,50 D em 1 de 2.
-        let finals: [(Double, Double?)] = [(92, 0.25), (86, 0.75), (93, nil)]
-        var cases = finals.map { final, residual in
+        // Dois casos com a cirurgia gravada, um deles com Auto aceito.
+        let finals: [(Double, Double?, Bool?)] = [(92, 0.25, true), (86, 0.75, false), (93, nil, nil)]
+        var cases = finals.map { final, residual, autoUsed in
             var surgicalCase = SurgicalCase.empty()
             surgicalCase.patientName = "V"
             surgicalCase.targetAxisDeg = 90
             surgicalCase.outcome = OutcomeData(finalAxisDeg: final, manualAxisDeg: nil,
                                                residualCylinderD: residual,
                                                measuredAt: Date(), notes: "")
+            if let autoUsed {
+                surgicalCase.intraop = IntraopData(appliedRotationDeg: 3, autoUsed: autoUsed,
+                                                   autoRotationDeg: autoUsed ? 3 : nil,
+                                                   autoCorrelation: autoUsed ? 0.8 : nil,
+                                                   autoQuality: autoUsed ? "alta" : nil,
+                                                   gyroStabilized: false, recordedAt: Date())
+            }
             return surgicalCase
         }
         var pending = SurgicalCase.empty()
@@ -89,9 +113,12 @@ final class ValidationTests: XCTestCase {
         XCTAssertEqual(summary.withinThreeDegreesShare ?? .nan, 2.0 / 3.0, accuracy: 1e-9)
         XCTAssertEqual(summary.residualCount, 2)
         XCTAssertEqual(summary.residualWithinHalfDiopterShare ?? .nan, 0.5, accuracy: 1e-9)
+        XCTAssertEqual(summary.intraopCount, 2)
+        XCTAssertEqual(summary.autoUsedCount, 1)
 
         let empty = Validation.summary(of: [pending])
         XCTAssertEqual(empty.casesWithOutcome, 0)
+        XCTAssertEqual(empty.intraopCount, 0)
         XCTAssertNil(empty.meanAbsDeviationDeg)
         XCTAssertNil(empty.sdAbsDeviationDeg)
         XCTAssertNil(empty.withinThreeDegreesShare)
@@ -111,6 +138,10 @@ final class ValidationTests: XCTestCase {
         withTarget.outcome = OutcomeData(finalAxisDeg: 3, manualAxisDeg: 170,
                                          residualCylinderD: 0.5,
                                          measuredAt: noonUTC, notes: "ok")
+        withTarget.intraop = IntraopData(appliedRotationDeg: 4.2, autoUsed: true,
+                                         autoRotationDeg: 4.0, autoCorrelation: 0.83,
+                                         autoQuality: "alta", gyroStabilized: true,
+                                         recordedAt: noonUTC)
 
         var withoutTarget = SurgicalCase.empty()
         withoutTarget.patientName = "C"
@@ -137,11 +168,14 @@ final class ValidationTests: XCTestCase {
         XCTAssertTrue(first.contains(";OD;"))
         XCTAssertTrue(first.contains(";175,0;;T4 / 2,25 D;3,0;+8,0;170,0;-5,0;0,50;2023-11-14;ok"),
                       "vírgula decimal, desvio assinado e incisão vazia: \(first)")
+        XCTAssertTrue(first.hasSuffix(";ok;+4,2;sim;+4,0;0,83;alta;+0,2;sim;2023-11-14"),
+                      "covariáveis da cirurgia no fim da linha: \(first)")
 
         let second = lines[2].split(separator: ";", omittingEmptySubsequences: false).map(String.init)
         XCTAssertEqual(second.count, Validation.csvHeader.count)
         XCTAssertEqual(second[4], "", "sem eixo alvo o campo fica vazio")
         XCTAssertEqual(second[7], "90,0")
         XCTAssertEqual(second[8], "", "sem eixo alvo o desvio não existe — não é zero")
+        XCTAssertEqual(Set(second[14...]), [""], "sem a cirurgia gravada as oito colunas ficam vazias")
     }
 }

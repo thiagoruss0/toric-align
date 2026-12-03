@@ -28,12 +28,17 @@ enum Validation {
         var residualCount: Int
         /// Fração com cilindro residual ≤ 0,50 D.
         var residualWithinHalfDiopterShare: Double?
+        /// Casos com resultado que também têm a cirurgia gravada (passo 4).
+        var intraopCount: Int
+        /// Entre esses, quantos aceitaram o registro automático.
+        var autoUsedCount: Int
     }
 
     static func summary(of cases: [SurgicalCase]) -> Summary {
         let withOutcome = cases.filter { $0.outcome != nil }
         let deviations = withOutcome.compactMap(\.axisDeviationDeg).map(abs)
         let residuals = withOutcome.compactMap { $0.outcome?.residualCylinderD }
+        let intraops = withOutcome.compactMap(\.intraop)
 
         var summary = Summary(casesWithOutcome: withOutcome.count,
                               deviationCount: deviations.count,
@@ -41,7 +46,9 @@ enum Validation {
                               sdAbsDeviationDeg: nil,
                               withinThreeDegreesShare: nil,
                               residualCount: residuals.count,
-                              residualWithinHalfDiopterShare: nil)
+                              residualWithinHalfDiopterShare: nil,
+                              intraopCount: intraops.count,
+                              autoUsedCount: intraops.filter(\.autoUsed).count)
 
         if !deviations.isEmpty {
             let n = Double(deviations.count)
@@ -69,6 +76,10 @@ enum Validation {
         "eixo_final_lio", "desvio_app",
         "eixo_marca_manual", "desvio_manual",
         "cilindro_residual_d", "medido_em", "observacoes",
+        // Passo 4 (covariáveis): o que o app fez na cirurgia. Vazias quando
+        // a cirurgia não foi gravada.
+        "rotacao_aplicada", "auto_usado", "auto_rotacao", "auto_correlacao",
+        "auto_confianca", "correcao_pos_auto", "giroscopio", "cirurgia_em",
     ]
 
     /// CSV no dialeto do Excel em português (`;` separa, vírgula decimal,
@@ -90,6 +101,7 @@ enum Validation {
 
     private static func csvRow(_ surgicalCase: SurgicalCase) -> String? {
         guard let outcome = surgicalCase.outcome else { return nil }
+        let intraop = surgicalCase.intraop
         let fields: [String] = [
             surgicalCase.id.uuidString,
             surgicalCase.patientName,
@@ -105,6 +117,14 @@ enum Validation {
             number(outcome.residualCylinderD, "%.2f"),
             dateString(outcome.measuredAt),
             outcome.notes,
+            number(intraop?.appliedRotationDeg, "%+.1f"),
+            yesNo(intraop?.autoUsed),
+            number(intraop?.autoRotationDeg, "%+.1f"),
+            number(intraop?.autoCorrelation, "%.2f"),
+            intraop?.autoQuality ?? "",
+            number(surgicalCase.autoCorrectionDeg, "%+.1f"),
+            yesNo(intraop?.gyroStabilized),
+            intraop.map { dateString($0.recordedAt) } ?? "",
         ]
         return fields.map(escape).joined(separator: ";")
     }
@@ -112,6 +132,12 @@ enum Validation {
     private static func number(_ value: Double?, _ format: String) -> String {
         guard let value else { return "" }
         return String(format: format, value).replacingOccurrences(of: ".", with: ",")
+    }
+
+    /// "sim" / "não" para o Excel; vazio quando o dado não existe.
+    private static func yesNo(_ value: Bool?) -> String {
+        guard let value else { return "" }
+        return value ? "sim" : "não"
     }
 
     private static let dateFormatter: DateFormatter = {

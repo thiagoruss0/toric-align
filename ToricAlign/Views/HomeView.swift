@@ -192,6 +192,9 @@ private struct ValidationSummaryRow: View {
                 let percent = String(format: "%.0f", share * 100)
                 Text("Cilindro residual ≤ 0,50 D em \(percent) % (n = \(summary.residualCount))")
             }
+            if summary.intraopCount > 0 {
+                Text("Cirurgia gravada em \(summary.intraopCount) · Auto aceito em \(summary.autoUsedCount)")
+            }
         }
         .font(.subheadline.monospacedDigit())
     }
