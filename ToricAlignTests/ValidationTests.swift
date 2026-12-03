@@ -63,6 +63,40 @@ final class ValidationTests: XCTestCase {
         XCTAssertEqual(package.surgicalCase.manualDeviationDeg ?? .nan, -4, accuracy: 1e-9)
     }
 
+    /// A cópia que o iOS deixa em Documents/Inbox é descartada depois da
+    /// importação; o arquivo original escolhido em Importar nunca é tocado.
+    func testInboxCopyIsDiscardedAndOtherFilesAreLeftAlone() throws {
+        let documents = FileManager.default.temporaryDirectory
+            .appendingPathComponent("toricalign-docs-\(UUID().uuidString)", isDirectory: true)
+        let inbox = documents.appendingPathComponent("Inbox", isDirectory: true)
+        let sibling = documents.appendingPathComponent("InboxOld", isDirectory: true)
+        try FileManager.default.createDirectory(at: inbox, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: sibling, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: documents) }
+
+        let inboxCopy = inbox.appendingPathComponent("caso-OD.toricase")
+        let siblingFile = sibling.appendingPathComponent("caso-OD.toricase")
+        let rootFile = documents.appendingPathComponent("caso-OD.toricase")
+        for url in [inboxCopy, siblingFile, rootFile] {
+            try Data("{}".utf8).write(to: url)
+        }
+
+        XCTAssertTrue(CaseTransfer.isInboxCopy(inboxCopy, documents: documents))
+        XCTAssertFalse(CaseTransfer.isInboxCopy(siblingFile, documents: documents),
+                       "InboxOld não é Inbox: o prefixo precisa da barra")
+        XCTAssertFalse(CaseTransfer.isInboxCopy(rootFile, documents: documents))
+        XCTAssertFalse(CaseTransfer.isInboxCopy(
+            URL(fileURLWithPath: "/private/var/mobile/Containers/Shared/AppGroup/X/File Provider Storage/caso.toricase"),
+            documents: documents), "arquivo do seletor Importar fica fora do sandbox")
+
+        for url in [inboxCopy, siblingFile, rootFile] {
+            CaseTransfer.discardInboxCopy(at: url, documents: documents)
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: inboxCopy.path), "a cópia do Inbox some")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: siblingFile.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: rootFile.path))
+    }
+
     /// `cases.json` e `.toricase` gravados até a 0.3.7 não têm a chave
     /// `outcome`: precisam continuar abrindo, com o resultado vazio.
     func testCaseSavedBeforeOutcomesExistedStillOpens() throws {

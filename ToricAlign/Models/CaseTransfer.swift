@@ -69,6 +69,33 @@ enum CaseTransfer {
         let data = try Data(contentsOf: url)
         return try JSONDecoder().decode(CaseTransferPackage.self, from: data)
     }
+
+    // MARK: cópia do Inbox
+
+    /// Quando um `.toricase` chega por AirDrop ou pelo Arquivos ("abrir em"),
+    /// o iOS deixa uma cópia em `Documents/Inbox` e entrega essa URL. Pelo
+    /// botão Importar (fileImporter) a URL é o arquivo original do usuário,
+    /// fora do sandbox, que não é nosso para apagar. Esta função separa os
+    /// dois casos pelo caminho; a barra final evita casar `Inbox` com uma
+    /// pasta irmã como `InboxOld`.
+    static func isInboxCopy(_ url: URL, documents: URL = documentsDirectory) -> Bool {
+        let inbox = documents.appendingPathComponent("Inbox", isDirectory: true)
+            .standardizedFileURL.resolvingSymlinksInPath().path
+        let path = url.standardizedFileURL.resolvingSymlinksInPath().path
+        return path.hasPrefix(inbox + "/")
+    }
+
+    /// Apaga a cópia do Inbox depois da importação, com ou sem sucesso: a
+    /// cópia não serve mais e, sem isto, cada caso recebido deixava um
+    /// arquivo para trás. Nunca toca num arquivo fora do Inbox.
+    static func discardInboxCopy(at url: URL, documents: URL = documentsDirectory) {
+        guard isInboxCopy(url, documents: documents) else { return }
+        try? FileManager.default.removeItem(at: url)
+    }
+
+    private static var documentsDirectory: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+    }
 }
 
 extension CaseStore {

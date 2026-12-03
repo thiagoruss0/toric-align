@@ -8,8 +8,8 @@ microscópio cirúrgico e na lâmpada de fenda.
 > nem biometria. Validar contra método padrão (caneta/Mendez) nos primeiros casos.
 > Distribuição comercial exigiria registro como software-dispositivo médico (ANVISA).
 
-Estado: **v0.3.9** (`MARKETING_VERSION`; último commit `e88b8e8`, v0.3.8, 2026-12-03).
-iOS 17+, só iPhone, só paisagem, 15 testes de unidade.
+Estado: **v0.3.10** (`MARKETING_VERSION`; último commit `a6a99b7`, v0.3.9, 2026-12-03).
+iOS 17+, só iPhone, só paisagem, 16 testes de unidade.
 
 ## Por que existe (evidência)
 
@@ -34,6 +34,10 @@ no caso, use **Transferência entre iPhones**, que tem dois caminhos:
   app Arquivos. Caminho verificado em campo, consultório → centro cirúrgico.
 - **Preparar envio direto → Enviar** — AirDrop, WhatsApp ou qualquer destino da folha de
   compartilhamento; no outro iPhone, tocar no arquivo abre o ToricAlign e importa.
+
+Quando o arquivo chega por "abrir em" (AirDrop, Arquivos), o iOS deixa uma cópia em
+`Documents/Inbox`; desde a 0.3.10 ela é apagada depois da importação. O arquivo original
+escolhido em **Importar** fica onde está.
 
 O `.toricase` é um JSON com o caso, as marcações, o planejamento e a foto de referência
 embutida em JPEG. Reimportar o mesmo caso substitui a versão anterior (mesmo id).
@@ -113,8 +117,8 @@ de referência — um anel de Mendez digital para conferência rápida.
 | Critério | Estado |
 |---|---|
 | Compila para o simulador (olho sintético) | ✅ verificado 2026-12-03 (`BUILD SUCCEEDED`, Xcode 27.2, iPhone 17 Pro) |
-| Testes de unidade | ✅ 15/15 passando (2026-12-03, Xcode 27.2) |
-| Bundle reporta a versão do projeto (`CFBundleShortVersionString`) | ✅ verificado 2026-12-03 — o app compilado reporta 0.3.9 (simulador e aparelho) |
+| Testes de unidade | ✅ 16/16 passando (2026-12-03, Xcode 27.2) |
+| Bundle reporta a versão do projeto (`CFBundleShortVersionString`) | ✅ verificado 2026-12-03 — o app compilado reporta 0.3.10 no simulador (0.3.9 no aparelho) |
 | Recusa registro com rotação fora da janela de busca | ✅ verificado — 137 casos de borda, todos com confiança baixa |
 | Caso mínimo (nome + olho); eixo só no planejamento | ✅ implementado |
 | Fluxo em 5 passos: referência → marcação → planejamento → cirurgia → resultado pós-op | ✅ implementado |
@@ -125,6 +129,7 @@ de referência — um anel de Mendez digital para conferência rápida.
 | Orientação da câmera acompanha a interface | ✅ verificado em hardware |
 | Estabilização por twist no eixo da câmera | ✅ verificado em hardware — overlay fica parado ao girar o iPhone |
 | Transferência de caso entre iPhones (AirDrop e iCloud Drive) | ✅ verificada em campo, consultório → centro cirúrgico |
+| Cópia do `.toricase` em `Documents/Inbox` apagada depois da importação; original do Importar intocado | ✅ verificado 2026-12-03 — teste de unidade (Inbox some; `InboxOld` e raiz ficam) |
 | Foto de referência nivelada por gravidade, com trava de ±30° | ✅ implementado no app |
 | Relatório pré-operatório como imagem compartilhável | ✅ implementado |
 | Zoom por pinça na marcação | ✅ implementado |

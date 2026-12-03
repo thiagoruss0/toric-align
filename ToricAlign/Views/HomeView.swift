@@ -114,6 +114,9 @@ struct HomeView: View {
     /// Recebe um `.toricase` enviado por AirDrop de outro iPhone.
     private func handleIncomingFile(_ url: URL) {
         guard url.pathExtension.lowercased() == "toricase" else { return }
+        // A cópia que o iOS deixa em Documents/Inbox sai depois de lida; o
+        // arquivo original do seletor Importar fica onde está.
+        defer { CaseTransfer.discardInboxCopy(at: url) }
         do {
             let package = try CaseTransfer.importPackage(from: url)
             if let imported = store.importPackage(package) {
