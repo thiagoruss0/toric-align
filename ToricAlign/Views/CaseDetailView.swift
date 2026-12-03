@@ -26,6 +26,16 @@ struct CaseDetailView: View {
         showingExporter = true
     }
 
+    private func outcomeSubtitle(for surgicalCase: SurgicalCase) -> String {
+        if let deviation = surgicalCase.axisDeviationDeg {
+            return String(format: "Desvio app → LIO %+.1f° · entra no CSV de validação", deviation)
+        }
+        if surgicalCase.targetAxisDeg == nil {
+            return "Defina o eixo alvo no Planejamento primeiro"
+        }
+        return "Eixo final da LIO, marca manual, cilindro residual"
+    }
+
     var body: some View {
         if let surgicalCase {
             List {
@@ -42,6 +52,9 @@ struct CaseDetailView: View {
                     }
                     if !surgicalCase.lensNote.isEmpty {
                         LabeledContent("LIO", value: surgicalCase.lensNote)
+                    }
+                    if let deviation = surgicalCase.axisDeviationDeg {
+                        LabeledContent("Desvio app → LIO", value: String(format: "%+.1f°", deviation))
                     }
                     NavigationLink("Editar dados") {
                         CaseFormView(surgicalCase: surgicalCase, isNew: false)
@@ -86,6 +99,16 @@ struct CaseDetailView: View {
                                   done: false,
                                   systemImage: "scope")
                     }
+
+                    NavigationLink {
+                        OutcomeView(caseID: surgicalCase.id)
+                    } label: {
+                        StepLabel(number: 5, title: "Resultado pós-operatório",
+                                  subtitle: outcomeSubtitle(for: surgicalCase),
+                                  done: surgicalCase.outcome != nil,
+                                  systemImage: "checkmark.seal")
+                    }
+                    .disabled(surgicalCase.targetAxisDeg == nil)
                 }
 
                 Section("Transferência entre iPhones") {

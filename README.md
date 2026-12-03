@@ -8,8 +8,8 @@ microscópio cirúrgico e na lâmpada de fenda.
 > nem biometria. Validar contra método padrão (caneta/Mendez) nos primeiros casos.
 > Distribuição comercial exigiria registro como software-dispositivo médico (ANVISA).
 
-Estado: **v0.3.6** (marca do último commit, `e68aa1a`, 2026-08-17). iOS 17+, só iPhone,
-só paisagem, 9 testes de unidade.
+Estado: **v0.3.8** (`MARKETING_VERSION`; último commit `347d8f2`, v0.3.7, 2026-08-17).
+iOS 17+, só iPhone, só paisagem, 15 testes de unidade.
 
 ## Por que existe (evidência)
 
@@ -43,7 +43,7 @@ reinstalados nesse intervalo.
 ## Fluxo clínico
 
 O caso nasce com o mínimo: **nome (ou iniciais) e olho (OD/OE)**. Nenhum eixo é pedido
-antes da biometria. Dentro do caso, quatro passos:
+antes da biometria. Dentro do caso, cinco passos:
 
 1. **Foto de referência** — lâmpada de fenda, paciente **sentado**, cabeça bem apoiada,
    fixação ao longe, pupila **não dilatada**. A gravidade grava o horizonte verdadeiro no
@@ -71,6 +71,15 @@ antes da biometria. Dentro do caso, quatro passos:
    **Estabilizar**: usa o giroscópio para manter o overlay parado se o iPhone/microscópio
    girar; o alinhamento visual é sempre a verdade, e qualquer ajuste manual re-zera a
    referência do giro.
+5. **Resultado pós-operatório** — lâmpada de fenda, pupila **dilatada**, marcas da LIO
+   visíveis: o **eixo final da LIO** (0–180°, passo 0,5°, com botões finos), a **marca
+   manual** (caneta/Mendez) se a cirurgia também foi marcada assim, o **cilindro residual**
+   da refração (passo 0,25 D), data e observações. O painel ao lado mostra ao vivo o
+   **desvio app → LIO** — a menor rotação entre o eixo alvo e o final, no círculo de 180°
+   (175° → 3° é 8°, não 172°) — verde até 3°, com a perda estimada do efeito tórico
+   (≈ 3,3 %/°). O passo só abre depois que o eixo alvo existe no planejamento. É o registro
+   de validação: a tela inicial soma os casos com resultado (média ± DP do desvio, fração
+   ≤ 3°, fração com cilindro ≤ 0,50 D) e exporta tudo em CSV.
 
 Na tela inicial há ainda o **Modo livre**: transferidor e eixo alvo por slider, sem foto
 de referência — um anel de Mendez digital para conferência rápida.
@@ -100,13 +109,15 @@ de referência — um anel de Mendez digital para conferência rápida.
 
 | Critério | Estado |
 |---|---|
-| Compila para o simulador (olho sintético) | ✅ verificado 2026-08-13 (`BUILD SUCCEEDED`, iPhone 17 Pro) |
-| Testes de unidade | ✅ 9/9 passando (2026-08-17) |
+| Compila para o simulador (olho sintético) | ✅ verificado 2026-12-03 (`BUILD SUCCEEDED`, Xcode 27.2, iPhone 17 Pro) |
+| Testes de unidade | ✅ 15/15 passando (2026-12-03, Xcode 27.2) |
+| Bundle reporta a versão do projeto (`CFBundleShortVersionString`) | ✅ verificado 2026-12-03 — o app compilado reporta 0.3.8 |
 | Recusa registro com rotação fora da janela de busca | ✅ verificado — 137 casos de borda, todos com confiança baixa |
 | Caso mínimo (nome + olho); eixo só no planejamento | ✅ implementado |
-| Fluxo em 4 passos: referência → marcação → planejamento → cirurgia | ✅ implementado |
-| Instalação e execução em iPhone 12 Pro (lâmpada) | ✅ v0.3.6 instalada 2026-08-17 |
-| Instalação em iPhone 14 Pro (microscópio) | ⚠️ **parado na v0.3.5** — sem a correção da janela |
+| Fluxo em 5 passos: referência → marcação → planejamento → cirurgia → resultado pós-op | ✅ implementado |
+| Registro de validação por caso (passo 5): desvio no círculo de 180°, resumo na tela inicial, CSV | ✅ verificado 2026-12-03 — 5 testes (desvio, resumo, CSV, transferência, casos antigos) e simulador com `-demo-outcome` |
+| Instalação e execução em iPhone 12 Pro (lâmpada) | ⚠️ v0.3.6 instalada 2026-08-17 — assinatura gratuita de 7 dias já vencida; **reinstalar** |
+| Instalação em iPhone 14 Pro (microscópio) | ⚠️ **parado na v0.3.5** — sem a correção da janela; assinatura também vencida; **reinstalar** |
 | Orientação da câmera acompanha a interface | ✅ verificado em hardware |
 | Estabilização por twist no eixo da câmera | ✅ verificado em hardware — overlay fica parado ao girar o iPhone |
 | Transferência de caso entre iPhones (AirDrop e iCloud Drive) | ✅ verificada em campo, consultório → centro cirúrgico |
@@ -119,10 +130,13 @@ de referência — um anel de Mendez digital para conferência rápida.
 | Auto-registro em olho real (vasos de esclera de verdade) | ⚠️ **não verificado** — só olho sintético |
 | Toggle 180° na ótica real do microscópio | ⚠️ implementado, **não verificado** na ótica |
 | Deriva do giroscópio ao longo de uma cirurgia | ⚠️ **não medida** |
-| Validação clínica vs marcação manual (≥ 40 olhos) | ⏳ pendente — protocolo no rodapé |
+| Validação clínica vs marcação manual (≥ 40 olhos) | ⏳ pendente — 0 olhos registrados; o app agora coleta (passo 5) e exporta o CSV, protocolo no rodapé |
 
-O bundle ainda reporta `CFBundleShortVersionString` **1.0**: o `Info.plist` traz a versão
-fixa e não lê o `MARKETING_VERSION` do projeto (0.3.0). O **v0.3.6** é a marca do commit.
+Desde a 0.3.8 o `Info.plist` gerado pelo XcodeGen lê `$(MARKETING_VERSION)` e
+`$(CURRENT_PROJECT_VERSION)` dos build settings (até a 0.3.7 ficava fixo em **1.0**, com
+a versão real só na mensagem do commit). O mesmo `project.yml` declara que o `.toricase`
+é importado por cópia (`LSSupportsOpeningDocumentsInPlace = false`), que é o que o
+código faz: lê o arquivo uma vez e grava o caso e a foto no próprio armazenamento.
 
 ## Registro automático (v2)
 
@@ -165,7 +179,7 @@ cd toric-align && xcodegen generate
 xcodebuild -project ToricAlign.xcodeproj -scheme ToricAlign \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro' build
 
-# testes (9/9): o alvo de teste não tem Info.plist próprio, o flag gera um
+# testes (10/10): o alvo de teste não tem Info.plist próprio, o flag gera um
 xcodebuild -project ToricAlign.xcodeproj -scheme ToricAlign \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
   GENERATE_INFOPLIST_FILE=YES test
@@ -190,8 +204,28 @@ swift Tools/GenerateAppIcon.swift \
 Sai um PNG 1024×1024 — íris, anel-transferidor, eixo alvo verde a 105° e três marcos de
 vasos: o próprio overlay cirúrgico virado marca.
 
-## Validação sugerida (primeiros casos)
+## Validação (primeiros casos)
 
 Marcar também com método habitual; fotografar o resultado final; medir desvio entre
 eixo do app e eixo da LIO implantada; registrar média ± DP. Meta: ≤ 3° e
 cilindro residual ≤ 0,50 D em ≥ 80% (benchmarks da literatura acima).
+
+Desde a 0.3.8 esse registro vive no próprio app (passo 5 de cada caso) e sai pela tela
+inicial em **Exportar CSV da validação** (`Services/Validation.swift`):
+
+- uma linha por caso **com** resultado, em ordem de criação; caso sem eixo alvo sai com o
+  desvio vazio (o número não existe, não é zero);
+- dialeto do Excel em português: `;` separa, vírgula decimal, UTF-8 com BOM; datas
+  `AAAA-MM-DD`; nome com `;` ou aspas vai entre aspas (RFC 4180);
+- colunas: `id; paciente; olho; caso_criado_em; eixo_alvo; incisao; lio; eixo_final_lio;
+  desvio_app; eixo_marca_manual; desvio_manual; cilindro_residual_d; medido_em; observacoes`.
+  `desvio_app` = eixo final − alvo e `desvio_manual` = marca manual − alvo, ambos
+  assinados e dobrados em [−90°, +90°).
+
+O CSV leva o nome do paciente como foi digitado no caso (nome ou iniciais) e sai pela
+folha de compartilhamento — AirDrop, Arquivos/iCloud Drive, e-mail — por escolha do
+cirurgião, como o `.toricase`. O resultado também viaja dentro do `.toricase`; arquivos
+e `cases.json` gravados até a 0.3.7 continuam abrindo, com o resultado vazio.
+
+No simulador, `-demo-case -demo-outcome` cria o caso Demo já com resultado (desvio
++2,5°, marca manual a −4°, cilindro 0,50 D) e fica na tela inicial com o resumo.

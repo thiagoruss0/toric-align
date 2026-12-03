@@ -7,6 +7,7 @@ struct HomeView: View {
     @State private var demoCase: SurgicalCase? = nil
     @State private var importMessage: String? = nil
     @State private var showingImporter = false
+    @State private var demoHandled = false
 
     var body: some View {
         NavigationStack {
@@ -38,6 +39,21 @@ struct HomeView: View {
                         for idx in indexSet {
                             store.delete(store.cases[idx])
                         }
+                    }
+                }
+
+                let summary = Validation.summary(of: store.cases)
+                if summary.casesWithOutcome > 0 {
+                    Section {
+                        ValidationSummaryRow(summary: summary)
+                        ShareLink(item: ValidationCSVFile(cases: store.cases),
+                                  preview: SharePreview("Validação ToricAlign (CSV)")) {
+                            Label("Exportar CSV da validação", systemImage: "tablecells")
+                        }
+                    } header: {
+                        Text("Validação clínica")
+                    } footer: {
+                        Text("Uma linha por caso com resultado pós-operatório: eixos, desvios e cilindro residual. Abre direto no Excel ou Numbers em português (ponto e vírgula, vírgula decimal). Leva o nome do paciente como foi digitado no caso.")
                     }
                 }
 
@@ -112,8 +128,14 @@ struct HomeView: View {
 
     /// Argumentos de launch para demonstração/screenshots automatizados:
     /// `-demo-surgery` abre o modo livre; `-demo-case` cria um caso com
-    /// referência sintética já marcada e abre a tela de cirurgia.
+    /// referência sintética já marcada e abre a tela de cirurgia; com
+    /// `-demo-outcome` junto, o caso já vem com resultado pós-operatório e o
+    /// app fica na tela inicial, mostrando o resumo da validação.
     private func handleDemoArguments() {
+        // onAppear dispara de novo a cada volta à tela inicial; sem a guarda,
+        // cada volta criaria outro caso Demo e reabriria a cirurgia.
+        guard !demoHandled else { return }
+        demoHandled = true
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-demo-surgery") {
             showDemoFree = true
@@ -139,9 +161,46 @@ struct HomeView: View {
                     ]
                 )
             }
+            if args.contains("-demo-outcome") {
+                // Resultado de demonstração: desvio +2,5° (na meta), marca
+                // manual a −4°, cilindro residual 0,50 D.
+                demo.outcome = OutcomeData(finalAxisDeg: 107.5, manualAxisDeg: 101,
+                                           residualCylinderD: 0.5, measuredAt: Date(),
+                                           notes: "Pós-op de demonstração")
+            }
             store.upsert(demo)
-            demoCase = demo
+            if !args.contains("-demo-outcome") {
+                demoCase = demo
+            }
         }
+    }
+}
+
+/// Resumo da validação clínica: quantos casos têm resultado, desvio médio ±
+/// DP e as frações dentro das metas (≤ 3°; cilindro residual ≤ 0,50 D).
+private struct ValidationSummaryRow: View {
+    let summary: Validation.Summary
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("\(summary.casesWithOutcome) caso(s) com resultado pós-operatório")
+                .font(.headline)
+            if let mean = summary.meanAbsDeviationDeg, let share = summary.withinThreeDegreesShare {
+                Text(deviationLine(mean: mean, sd: summary.sdAbsDeviationDeg, share: share))
+            }
+            if let share = summary.residualWithinHalfDiopterShare {
+                let percent = String(format: "%.0f", share * 100)
+                Text("Cilindro residual ≤ 0,50 D em \(percent) % (n = \(summary.residualCount))")
+            }
+        }
+        .font(.subheadline.monospacedDigit())
+    }
+
+    private func deviationLine(mean: Double, sd: Double?, share: Double) -> String {
+        let meanText = String(format: "%.1f°", mean)
+        let spread = sd.map { String(format: " ± %.1f°", $0) } ?? ""
+        let percent = String(format: "%.0f", share * 100)
+        return "Desvio app → LIO: média \(meanText)\(spread) · ≤ 3° em \(percent) % (n = \(summary.deviationCount))"
     }
 }
 
@@ -171,6 +230,10 @@ private struct CaseRow: View {
                     } else {
                         Label("Sem referência", systemImage: "circle.dashed")
                             .foregroundStyle(.secondary)
+                    }
+                    if let deviation = surgicalCase.axisDeviationDeg {
+                        Label(String(format: "Desvio %+.1f°", deviation), systemImage: "checkmark.seal.fill")
+                            .foregroundStyle(abs(deviation) <= Validation.goalDeviationDeg ? .green : .orange)
                     }
                 }
                 .font(.caption)

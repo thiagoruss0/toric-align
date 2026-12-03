@@ -35,6 +35,23 @@ struct ReferenceData: Codable, Equatable, Hashable {
     var limbusCenter: CGPoint { CGPoint(x: limbusCenterX, y: limbusCenterY) }
 }
 
+/// Resultado pós-operatório — o dado da validação clínica. Registrado na
+/// lâmpada de fenda depois da cirurgia (pupila dilatada, marcas da LIO
+/// visíveis) e comparado ao eixo alvo do planejamento.
+struct OutcomeData: Codable, Equatable, Hashable {
+    /// Eixo em que a LIO ficou de fato (0–180°, TABO), medido no pós-op.
+    var finalAxisDeg: Double
+    /// Eixo da marca feita pelo método habitual (caneta / anel de Mendez) no
+    /// mesmo olho, quando a cirurgia também foi marcada assim — o comparador
+    /// dos primeiros casos.
+    var manualAxisDeg: Double?
+    /// Cilindro residual da refração pós-operatória (D), se já medido.
+    var residualCylinderD: Double?
+    /// Data da medida pós-operatória.
+    var measuredAt: Date
+    var notes: String
+}
+
 struct SurgicalCase: Codable, Identifiable, Equatable, Hashable {
     var id = UUID()
     var patientName: String
@@ -50,6 +67,23 @@ struct SurgicalCase: Codable, Identifiable, Equatable, Hashable {
     var notes: String
     var createdAt = Date()
     var reference: ReferenceData?
+    /// Passo 5. Ausente nos casos gravados até a 0.3.7 (chave opcional no
+    /// JSON), por isso `cases.json` e `.toricase` antigos continuam abrindo.
+    var outcome: OutcomeData?
+
+    /// Desvio assinado entre o eixo alvo e o eixo em que a LIO ficou, em
+    /// [−90°, +90°) — positivo = LIO anti-horária ao alvo. Só existe com
+    /// alvo e resultado.
+    var axisDeviationDeg: Double? {
+        guard let target = targetAxisDeg, let outcome else { return nil }
+        return AxisMath.signedDifferenceDeg(from: target, to: outcome.finalAxisDeg)
+    }
+
+    /// Desvio da marca manual (caneta / Mendez) em relação ao alvo, quando houve.
+    var manualDeviationDeg: Double? {
+        guard let target = targetAxisDeg, let manual = outcome?.manualAxisDeg else { return nil }
+        return AxisMath.signedDifferenceDeg(from: target, to: manual)
+    }
 
     static func empty() -> SurgicalCase {
         SurgicalCase(patientName: "", eye: .od, targetAxisDeg: nil,

@@ -15,7 +15,7 @@ targets:
         - ToricAlignTests
     settings:
       base:
-        MARKETING_VERSION: "0.3.0"
+        MARKETING_VERSION: "0.3.8"
         DEVELOPMENT_TEAM: V8C4WNS64L
         CODE_SIGN_STYLE: Automatic
         CURRENT_PROJECT_VERSION: "1"
@@ -29,6 +29,11 @@ targets:
         UILaunchScreen: {}
         UIRequiresFullScreen: true
         UIStatusBarHidden: true
+        # Versão do bundle lê os build settings (antes ficava fixa em 1.0).
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        # O app importa uma cópia do .toricase; não edita o arquivo no lugar.
+        LSSupportsOpeningDocumentsInPlace: false
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationLandscapeRight
           - UIInterfaceOrientationLandscapeLeft
