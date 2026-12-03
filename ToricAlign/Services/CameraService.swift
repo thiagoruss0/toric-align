@@ -25,11 +25,16 @@ final class CameraService: NSObject, ObservableObject {
     private let photoOutput = AVCapturePhotoOutput()
     private let videoOutput = AVCaptureVideoDataOutput()
     private var device: AVCaptureDevice?
+    /// Como entregar o zoom à câmera. Só existe depois de ela estar
+    /// configurada; lido e escrito apenas na thread principal.
+    private var sendZoomToCamera: ((CGFloat) -> Void)?
     private var photoCompletion: ((UIImage?) -> Void)?
     private let sessionQueue = DispatchQueue(label: "toricalign.camera")
     private let frameQueue = DispatchQueue(label: "toricalign.frames")
     private let frameLock = NSLock()
     private var latestPixelBuffer: CVPixelBuffer?
+    /// Quando o último quadro chegou, no relógio de `CACurrentMediaTime`.
+    private var latestFrameArrival: CFTimeInterval = 0
     /// Último ângulo pedido (acessado só na sessionQueue). Reaplicado quando a
     /// sessão termina de configurar — a saída de foto nasce em RETRATO por
     /// padrão e o preview pode ter feito layout antes de as saídas existirem.
@@ -99,8 +104,17 @@ final class CameraService: NSObject, ObservableObject {
                 // reaplica a orientação que o preview já conhece.
                 self.applyRotationToOutputs()
 
+                let sessionQueue = self.sessionQueue
                 DispatchQueue.main.async {
                     self.maxZoom = min(camera.activeFormat.videoMaxZoomFactor, 12)
+                    self.cameraBecameReadyForZoom { factor in
+                        sessionQueue.async {
+                            if (try? camera.lockForConfiguration()) != nil {
+                                camera.videoZoomFactor = factor
+                                camera.unlockForConfiguration()
+                            }
+                        }
+                    }
                 }
                 self.configured = true
             }
@@ -120,14 +134,16 @@ final class CameraService: NSObject, ObservableObject {
     }
 
     private func applyZoom() {
-        guard let device else { return }
-        let factor = max(1, min(zoom, maxZoom))
-        sessionQueue.async {
-            if (try? device.lockForConfiguration()) != nil {
-                device.videoZoomFactor = factor
-                device.unlockForConfiguration()
-            }
-        }
+        sendZoomToCamera?(max(1, min(zoom, maxZoom)))
+    }
+
+    /// A câmera ficou pronta para receber zoom; `send` entrega o fator a ela.
+    /// O zoom já escolhido é aplicado na hora: a tela de captura pede 1,5× ao
+    /// abrir, antes de a câmera existir, e sem isto o pedido ficava só no
+    /// mostrador, com a câmera em 1×.
+    func cameraBecameReadyForZoom(_ send: @escaping (CGFloat) -> Void) {
+        sendZoomToCamera = send
+        applyZoom()
     }
 
     /// Aplica o mesmo ângulo de rotação a TODAS as saídas (foto e vídeo),
@@ -207,17 +223,45 @@ extension CameraService: AVCaptureVideoDataOutputSampleBufferDelegate {
         guard let buffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         frameLock.lock()
         latestPixelBuffer = buffer
+        latestFrameArrival = CACurrentMediaTime()
         frameLock.unlock()
     }
 
-    /// Último quadro de vídeo como CGImage (para o registro automático).
-    func latestFrameCGImage() -> CGImage? {
+    /// Um quadro só serve ao rastreio ao vivo se chegou há pouco. Com a sessão
+    /// parada ou interrompida (ligação entrando, outra tela aberta) o último
+    /// quadro continua guardado, mas já não mostra o que a câmera vê. Sem
+    /// `maxAge`, qualquer quadro guardado serve.
+    static func isFresh(arrivedAt: CFTimeInterval, now: CFTimeInterval,
+                        maxAge: TimeInterval?) -> Bool {
+        guard let maxAge else { return true }
+        return now - arrivedAt <= maxAge
+    }
+
+    /// Último quadro de vídeo como CGImage. Sem `maxDimension` vem em tamanho
+    /// cheio (registro automático dos vasos); com ele, já reduzido para o lado
+    /// maior caber nesse valor — o rastreio do limbo lê vários quadros por
+    /// segundo e não precisa de mais que isso. Com `maxAge`, devolve nil se o
+    /// quadro guardado for mais velho que isso.
+    func latestFrameCGImage(maxDimension: CGFloat? = nil,
+                            maxAge: TimeInterval? = nil) -> CGImage? {
         frameLock.lock()
         let buffer = latestPixelBuffer
+        let arrival = latestFrameArrival
         frameLock.unlock()
-        guard let buffer else { return nil }
-        let ciImage = CIImage(cvPixelBuffer: buffer)
-        return Self.ciContext.createCGImage(ciImage, from: ciImage.extent)
+        guard let buffer,
+              Self.isFresh(arrivedAt: arrival, now: CACurrentMediaTime(), maxAge: maxAge)
+        else { return nil }
+        var ciImage = CIImage(cvPixelBuffer: buffer)
+        let longest = max(ciImage.extent.width, ciImage.extent.height)
+        if let maxDimension, maxDimension > 0, longest > maxDimension {
+            // Lanczos faz a média dos pixels ao reduzir; uma redução simples
+            // deixaria serrilhado, que o detector leria como textura.
+            ciImage = ciImage.applyingFilter("CILanczosScaleTransform", parameters: [
+                kCIInputScaleKey: maxDimension / longest,
+                kCIInputAspectRatioKey: 1.0,
+            ])
+        }
+        return Self.ciContext.createCGImage(ciImage, from: ciImage.extent.integral)
     }
 }
 

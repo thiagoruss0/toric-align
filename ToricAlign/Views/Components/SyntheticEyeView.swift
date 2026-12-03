@@ -6,22 +6,29 @@ import SwiftUI
 struct SyntheticEyeView: View {
     var rotationDeg: Double = 0
     var zoom: CGFloat = 1
+    /// Olho fora do centro do campo, em fração do lado menor da tela — para
+    /// testar o rastreio do limbo. O campo do microscópio não se move.
+    var eyeOffset: CGSize = .zero
 
     var body: some View {
         GeometryReader { geo in
             let size = geo.size
+            let shortSide = min(size.width, size.height)
             let center = CGPoint(x: size.width / 2, y: size.height / 2)
-            let limbusR = min(size.width, size.height) * 0.32 * zoom
+            let limbusR = shortSide * 0.32 * zoom
 
             Canvas { ctx, _ in
-                // Campo circular do microscópio (vinheta do MicroREC).
+                // Campo circular do microscópio (vinheta do MicroREC). O zoom é
+                // digital, então amplia o campo junto com o olho: a 1,5× a
+                // vinheta sai da tela, como no aparelho.
                 ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.black))
-                let fieldR = min(size.width, size.height) * 0.48
+                let fieldR = shortSide * 0.48 * zoom
                 ctx.fill(Path(ellipseIn: CGRect(x: center.x - fieldR, y: center.y - fieldR,
                                                 width: fieldR * 2, height: fieldR * 2)),
                          with: .color(Color(red: 0.93, green: 0.86, blue: 0.84)))
 
-                ctx.translateBy(x: center.x, y: center.y)
+                ctx.translateBy(x: center.x + eyeOffset.width * shortSide,
+                                y: center.y + eyeOffset.height * shortSide)
                 // Sinal negativo: rotationDeg positivo = anti-horário na tela,
                 // mesma convenção anatômica do overlay e do registro.
                 ctx.rotate(by: .degrees(-rotationDeg))
@@ -87,9 +94,11 @@ struct SyntheticEyeView: View {
     /// Renderiza o olho sintético como UIImage (captura simulada).
     @MainActor
     static func renderImage(size: CGSize = CGSize(width: 1920, height: 1080),
-                            rotationDeg: Double = 0) -> UIImage? {
+                            rotationDeg: Double = 0,
+                            zoom: CGFloat = 1,
+                            eyeOffset: CGSize = .zero) -> UIImage? {
         let renderer = ImageRenderer(content:
-            SyntheticEyeView(rotationDeg: rotationDeg)
+            SyntheticEyeView(rotationDeg: rotationDeg, zoom: zoom, eyeOffset: eyeOffset)
                 .frame(width: size.width, height: size.height)
         )
         renderer.scale = 1

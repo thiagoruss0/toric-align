@@ -32,7 +32,8 @@ struct SurgeryView: View {
     @AppStorage("gyroInverted") private var gyroInverted = false
 
     // Visual.
-    @State private var flip180 = false
+    /// Lembrado entre usos, separado do giro da captura (ótica diferente).
+    @AppStorage("surgeryFlip180") private var flip180 = false
     @State private var showRhexis = false
     @State private var rhexisFraction: Double = 0.55
     @State private var showCross = true

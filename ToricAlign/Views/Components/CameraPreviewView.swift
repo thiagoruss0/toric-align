@@ -10,12 +10,15 @@ struct CameraPreviewView: View {
     var flip180: Bool = false
     /// Rotação extra simulada (só usada no simulador, para testar registro).
     var simulatedCyclotorsionDeg: Double = 0
+    /// Olho fora do centro (só no simulador, para testar o rastreio do limbo).
+    var simulatedEyeOffset: CGSize = .zero
 
     var body: some View {
         Group {
             if camera.isSimulator {
                 SyntheticEyeView(rotationDeg: simulatedCyclotorsionDeg,
-                                 zoom: camera.zoom)
+                                 zoom: camera.zoom,
+                                 eyeOffset: simulatedEyeOffset)
             } else {
                 PreviewLayerView(camera: camera)
             }
