@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Olho virtual · ToricAlign</title>
+<!--
+  Alvo de bancada do ToricAlign: um olho desenhado, com medidas conhecidas,
+  para apontar o iPhone e testar captura, rastreio do limbo, anel de graus,
+  registro dos vasos e alinhamento da LIO sem paciente.
+
+  Arquivo único, sem rede e sem dependências: abra no navegador (duplo clique).
+  O desenho é sempre o mesmo (semente fixa), para a foto de referência e o
+  teste de "cirurgia" verem o mesmo olho.
+
+  Convenção de ângulos igual à do app (TABO): 0° à direita da tela, crescendo
+  no sentido anti-horário; ciclotorção positiva = olho gira no anti-horário.
+
+  Cada controle se liga ao estado pelo atributo data-state, que traz o nome
+  do campo. Para criar um controle novo basta o HTML e o valor em DEFAULTS.
+-->
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; background: #000; color: #e9e9ea; overflow: hidden;
+    font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  canvas {
+    position: fixed; inset: 0; width: 100%; height: 100%; display: block;
+    touch-action: none; cursor: grab;
+  }
+  canvas.dragging { cursor: grabbing; }
+  #panel {
+    position: fixed; top: 10px; left: 10px; width: 280px;
+    max-height: calc(100% - 20px); overflow-y: auto;
+    background: rgba(24, 24, 27, .95); border: 1px solid #3a3a3f;
+    border-radius: 12px; padding: 12px 14px 10px;
+  }
+  #panel h1 { font-size: 15px; margin: 0 0 2px; }
+  .hint { margin: 0 0 10px; color: #a3a3a8; font-size: 12px; }
+  .row { margin: 9px 0; }
+  .title { display: flex; justify-content: space-between; color: #c9c9ce; margin-bottom: 3px; }
+  .title output { color: #fff; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; margin: 0; }
+  select, button {
+    font: inherit; color: #fff; background: #2f2f35; border: 1px solid #4a4a52;
+    border-radius: 8px; padding: 5px 9px;
+  }
+  select { width: 100%; }
+  button { cursor: pointer; }
+  button:hover { background: #3b3b43; }
+  button[aria-pressed="true"] { background: #2459b8; border-color: #6ea0f2; }
+  .buttons { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .check { display: flex; align-items: flex-start; gap: 7px; margin: 6px 0; color: #dcdce0; }
+  .check input { margin-top: 2px; }
+  details { margin: 9px 0; border-top: 1px solid #34343a; padding-top: 7px; }
+  summary { cursor: pointer; color: #c9c9ce; }
+  #bar { height: 10px; background: #e9e9ea; border-radius: 2px; margin: 8px 0 3px; max-width: 100%; }
+  #motionExpect { margin: 5px 0 0; }
+  #readout {
+    margin: 0 0 10px; padding: 8px 10px; background: #101013;
+    border: 1px solid #34343a; border-radius: 8px; font-variant-numeric: tabular-nums;
+  }
+  #readout b { color: #6fe08a; font-weight: 600; }
+  #show { position: fixed; top: 10px; left: 10px; opacity: .3; display: none; }
+  #show:hover { opacity: 1; }
+  body.clean #panel { display: none; }
+  body.clean #show { display: block; }
+</style>
+</head>
+<body>
+<canvas id="eye" aria-label="Olho virtual para teste do ToricAlign"></canvas>
+<button id="show" title="Mostrar controles (tecla H)">☰</button>
+
+<div id="panel">
+  <h1>Olho virtual</h1>
+  <p class="hint">Aponte o iPhone para esta tela, como se ela fosse o olho do paciente.
+    Arraste o olho com o mouse para mudar de lugar.</p>
+
+  <div id="readout"></div>
+
+  <div class="row">
+    <label class="title" for="motion">Movimento do olho</label>
+    <select id="motion" data-state="motion">
+      <option value="parado"
+        data-expect="No app: anel verde e o aviso de olho parado.">Parado</option>
+      <option value="tremor"
+        data-expect="No app: o anel continua verde. O tremor é menor que o limite de parado (4 % do raio).">Tremor leve</option>
+      <option value="deriva"
+        data-expect="No app: o anel acompanha o olho e fica amarelo enquanto ele anda.">Deriva lenta</option>
+      <option value="saltos"
+        data-expect="No app: no salto o anel fica amarelo ou solta, e volta a travar sozinho.">Saltos de olhar</option>
+    </select>
+    <p class="hint" id="motionExpect"></p>
+  </div>
+
+  <div class="row">
+    <label class="title" for="torsion">Ciclotorção (giro do olho) <output id="torsionOut"></output></label>
+    <input id="torsion" data-state="torsion" type="range" min="-30" max="30" step="0.5">
+  </div>
+
+  <div class="row">
+    <label class="title" for="pupil">Pupila <output id="pupilOut"></output></label>
+    <input id="pupil" data-state="pupil" type="range" min="20" max="75" step="1">
+  </div>
+
+  <div class="row">
+    <label class="title" for="lids">Pálpebras fechadas <output id="lidsOut"></output></label>
+    <input id="lids" data-state="lids" type="range" min="0" max="100" step="1">
+    <div class="buttons">
+      <button id="blink" type="button"
+        title="Piscada curta: o anel do app deve segurar e continuar no olho">Piscar</button>
+      <button id="close" type="button"
+        title="Olho fechado por 2 s: o anel do app deve soltar e travar de novo ao abrir">Fechar 2 s</button>
+      <button id="autoBlink" type="button" aria-pressed="false"
+        title="Liga ou desliga uma piscada por segundo: o anel do app deve continuar no olho">Piscar a cada 1 s</button>
+    </div>
+  </div>
+
+  <div class="row">
+    <label class="title" for="size">Tamanho na tela <output id="sizeOut"></output></label>
+    <input id="size" data-state="size" type="range" min="8" max="30" step="1">
+  </div>
+
+  <label class="check"><input data-state="scale" type="checkbox">
+    <span>Gabarito de graus em volta (fixo, não gira com o olho)</span></label>
+  <label class="check"><input data-state="glint" type="checkbox">
+    <span>Reflexo de luz na córnea</span></label>
+  <label class="check"><input data-state="flip" type="checkbox">
+    <span>Imagem de cabeça para baixo, como na lâmpada de fenda</span></label>
+  <label class="check"><input data-state="iol" type="checkbox">
+    <span>Marcas da LIO tórica (dilata a pupila)</span></label>
+  <div class="row" id="iolRow">
+    <label class="title" for="iolAxis">Eixo da LIO no olho <output id="iolOut"></output></label>
+    <input id="iolAxis" data-state="iolAxis" type="range" min="0" max="180" step="1">
+  </div>
+
+  <details>
+    <summary>Tamanho real, para pôr na lâmpada de fenda</summary>
+    <label class="check"><input data-state="real" type="checkbox">
+      <span>Desenhar o limbo com 12 mm de diâmetro</span></label>
+    <div id="bar"></div>
+    <p class="hint">Encoste uma régua na tela e ajuste até a barra branca medir 50 mm.</p>
+    <input data-state="pxPerMm" type="range" min="2" max="12" step="0.01" aria-label="Calibração da tela">
+  </details>
+
+  <div class="buttons">
+    <button id="reset" type="button">Zerar (R)</button>
+    <button id="hide" type="button">Esconder (H)</button>
+    <button id="full" type="button">Tela cheia (F)</button>
+  </div>
+
+  <p class="hint" style="margin-top:8px">Brilho da tela no máximo, sala com pouca luz, sem reflexo.
+    Setas ← → giram o olho de 0,5 em 0,5°.</p>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---- medidas do desenho, em raios do limbo -------------------------------
+  const SCLERA_RADIUS = 1.6;      // disco branco em volta da íris
+  const SCALE_INNER = 1.68;       // o gabarito fica FORA da esclera, no preto,
+  const SCALE_MINOR = 1.74;       // longe do anel de vasos que o app lê
+  const SCALE_MAJOR = 1.80;       // (1,08 a 1,40 raios)
+  const SCALE_LABEL = 1.95;
+  const GLINT = Object.freeze({ x: -0.12, y: -0.24, radius: 0.06 });
+  const NEVUS = Object.freeze({ angleDeg: 215, radius: 0.66 });
+  const IOL_DOT_RADII = Object.freeze([0.44, 0.50, 0.56]);
+  const IOL_MIN_PUPIL = 62;       // % do raio da íris para as marcas aparecerem
+  const IOL_PUPIL = 65;
+
+  // ---- tamanho real ---------------------------------------------------------
+  const LIMBUS_RADIUS_MM = 6;     // limbo de 12 mm de diâmetro
+  const CALIBRATION_BAR_MM = 50;
+  const DEFAULT_PX_PER_MM = 96 / 25.4;
+  const STORAGE_KEY = 'toricalign.olhoVirtual.pxPorMm';
+
+  // ---- comportamento --------------------------------------------------------
+  const SEED = 20261203;          // mesma semente = mesmo olho em toda abertura
+  const PANEL_WIDTH = 300;
+  const WIDE_LAYOUT_MIN = 720;    // abaixo disso o painel fica por cima do olho
+  const BLINK_SECONDS = 0.3;
+  const LONG_CLOSE_SECONDS = 2;
+  const LID_EDGE_SECONDS = 0.08;  // tempo de fechar ou abrir a pálpebra
+  const AUTO_BLINK_EVERY_MS = 1000;
+  const JUMP_EVERY_MS = 1600;
+  const TORSION_LIMIT = 30;
+  const TORSION_KEY_STEP = 0.5;
+  const TORSION_KEY_BIG_STEP = 5;
+
+  const DEFAULTS = Object.freeze({
+    motion: 'parado', torsion: 0, pupil: 38, lids: 0, size: 22,
+    scale: true, glint: true, iol: false, iolAxis: 90, flip: false, real: false,
+    baseX: 0, baseY: 0,
+    autoBlinkSince: null,         // instante em que o piscar automático foi ligado
+  });
+
+  const $ = id => document.getElementById(id);
+  const canvas = $('eye');
+  const ctx = canvas.getContext('2d');
+  const boundControls = [...document.querySelectorAll('[data-state]')];
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const toRad = deg => deg * Math.PI / 180;
+  const fmt = (v, digits = 1) => v.toLocaleString('pt-BR',
+    { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const signed = v => (v > 0 ? '+' : '') + fmt(v);
+
+  // ---- estado (sempre substituído, nunca alterado no lugar) -----------------
+  let state = { ...DEFAULTS, pxPerMm: loadPxPerMm() };
+  let lidEvent = null;            // { start, seconds } da última piscada avulsa
+  let jump = { nextAt: 0, x: 0, y: 0 };
+  let drag = null;
+
+  function setState(patch) {
+    const previous = state;
+    state = withConsequences(previous, { ...previous, ...patch });
+    if (state.pxPerMm !== previous.pxPerMm) savePxPerMm(state.pxPerMm);
+    syncControls();
+  }
+
+  /// Regras que ligam um controle a outro: ligar as marcas da LIO abre a
+  /// pupila, porque com a pupila pequena a íris esconderia as marcas.
+  function withConsequences(previous, next) {
+    const iolJustTurnedOn = next.iol && !previous.iol;
+    return iolJustTurnedOn && next.pupil < IOL_MIN_PUPIL ? { ...next, pupil: IOL_PUPIL } : next;
+  }
+
+  function loadPxPerMm() {
+    try {
+      const saved = Number(localStorage.getItem(STORAGE_KEY));
+      return saved >= 2 && saved <= 12 ? saved : DEFAULT_PX_PER_MM;
+    } catch (_) {
+      return DEFAULT_PX_PER_MM;   // armazenamento bloqueado: segue sem lembrar
+    }
+  }
+
+  function savePxPerMm(value) {
+    try { localStorage.setItem(STORAGE_KEY, String(value)); } catch (_) { /* idem */ }
+  }
+
+  // ---- desenho fixo do olho, gerado uma vez ---------------------------------
+  function mulberry32(seed) {
+    let a = seed;
+    return () => {
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /// Vasos da esclera, em coordenadas polares [raio, ângulo]. Os ângulos de
+  /// saída são irregulares de propósito: é essa assimetria que deixa o
+  /// registro automático achar o giro do olho.
+  function buildVessels(rand) {
+    const anchorsDeg = [8, 31, 52, 77, 118, 141, 163, 187, 204, 233, 262, 289, 311, 338];
+    const step = 0.035;
+    const vessels = [];
+    for (const anchor of anchorsDeg) {
+      let theta = toRad(anchor + (rand() - 0.5) * 10);
+      let r = 1.03 + rand() * 0.05;
+      const rEnd = 1.38 + rand() * 0.2;
+      const width = 0.010 + rand() * 0.012;
+      let drift = (rand() - 0.5) * 0.05;
+      const trunk = [];
+      while (r < rEnd) {
+        trunk.push([r, theta]);
+        r += step;
+        drift = clamp(drift + (rand() - 0.5) * 0.03, -0.08, 0.08);
+        theta += drift;
+      }
+      vessels.push({ points: trunk, width });
+
+      if (trunk.length > 5 && rand() < 0.6) {
+        const from = 2 + Math.floor(rand() * (trunk.length - 4));
+        let [br, bt] = trunk[from];
+        let bend = (rand() < 0.5 ? -1 : 1) * (0.05 + rand() * 0.04);
+        const branch = [];
+        while (br < rEnd - 0.02 && branch.length < 8) {
+          branch.push([br, bt]);
+          br += step;
+          bt += bend;
+          bend *= 0.9;
+        }
+        if (branch.length > 2) vessels.push({ points: branch, width: width * 0.65 });
+      }
+    }
+    return vessels;
+  }
+
+  function buildFibers(rand) {
+    const count = 150;
+    return Array.from({ length: count }, (_, i) => ({
+      angle: (i + (rand() - 0.5) * 0.8) * (2 * Math.PI / count),
+      r0: 0.30 + rand() * 0.12,
+      r1: 0.80 + rand() * 0.16,
+      width: 0.004 + rand() * 0.005,
+      alpha: 0.08 + rand() * 0.22,
+      light: rand() < 0.25,
+    }));
+  }
+
+  function buildCrypts(rand) {
+    return Array.from({ length: 7 }, () => ({
+      angle: rand() * 2 * Math.PI,
+      radius: 0.5 + rand() * 0.3,
+      size: 0.03 + rand() * 0.03,
+      alpha: 0.25 + rand() * 0.2,
+    }));
+  }
+
+  const rand = mulberry32(SEED);
+  const VESSELS = buildVessels(rand);
+  const FIBERS = buildFibers(rand);
+  const CRYPTS = buildCrypts(rand);
+
+  // ---- geometria da tela ----------------------------------------------------
+  function layout() {
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    const panelShown = !document.body.classList.contains('clean');
+    const left = panelShown && width >= WIDE_LAYOUT_MIN ? PANEL_WIDTH : 0;
+    const usable = width - left;
+    const radius = state.real
+      ? LIMBUS_RADIUS_MM * state.pxPerMm
+      : Math.min(usable, height) * state.size / 100;
+    return { width, height, centerX: left + usable / 2, centerY: height / 2, radius };
+  }
+
+  function resize() {
+    const ratio = window.devicePixelRatio || 1;
+    canvas.width = Math.round(canvas.clientWidth * ratio);
+    canvas.height = Math.round(canvas.clientHeight * ratio);
+  }
+
+  // ---- movimento e pálpebras ------------------------------------------------
+  /// Deslocamento do olho pelo modo de movimento, em raios do limbo.
+  function motionOffset(now) {
+    const t = now / 1000;
+    switch (state.motion) {
+      case 'tremor':
+        // O app diz "parado" enquanto o limbo anda menos de 4 % do raio entre
+        // duas medidas. Aqui o olho inteiro passeia dentro de 2,7 % do raio
+        // (2,4 % na horizontal, 1,2 % na vertical): fica abaixo do limite em
+        // qualquer cadência de quadros, sem depender da velocidade.
+        return {
+          x: 0.008 * Math.sin(2 * Math.PI * 1.3 * t) + 0.004 * Math.sin(2 * Math.PI * 2.9 * t),
+          y: 0.006 * Math.sin(2 * Math.PI * 1.7 * t + 1),
+        };
+      case 'deriva':
+        return {
+          x: 0.30 * Math.sin(2 * Math.PI * t / 9),
+          y: 0.18 * Math.sin(2 * Math.PI * t / 6.3 + 1),
+        };
+      case 'saltos':
+        if (now >= jump.nextAt) {
+          jump = {
+            nextAt: now + JUMP_EVERY_MS,
+            x: (Math.random() - 0.5) * 0.9,
+            y: (Math.random() - 0.5) * 0.6,
+          };
+        }
+        return { x: jump.x, y: jump.y };
+      default:
+        return { x: 0, y: 0 };
+    }
+  }
+
+  /// Pálpebra de uma piscada que começou há `t` segundos e dura `seconds`:
+  /// fecha, fica fechada e abre (0 = aberta, 1 = fechada).
+  function blinkClosure(t, seconds) {
+    if (t < 0 || t >= seconds) return 0;
+    return clamp(Math.min(t, seconds - t) / LID_EDGE_SECONDS, 0, 1);
+  }
+
+  /// Quanto a pálpebra está fechada agora (0 a 1): o maior entre o controle,
+  /// a piscada avulsa e o piscar automático.
+  function lidClosure(now) {
+    const manual = state.lids / 100;
+    const single = lidEvent ? blinkClosure((now - lidEvent.start) / 1000, lidEvent.seconds) : 0;
+    const sinceLastAutoBlink = state.autoBlinkSince === null
+      ? null
+      : (now - state.autoBlinkSince) % AUTO_BLINK_EVERY_MS;
+    const repeating = sinceLastAutoBlink === null
+      ? 0
+      : blinkClosure(sinceLastAutoBlink / 1000, BLINK_SECONDS);
+    return Math.max(manual, single, repeating);
+  }
+
+  // ---- desenho --------------------------------------------------------------
+  function polarPoint(r, theta, R) {
+    return [r * Math.cos(theta) * R, -r * Math.sin(theta) * R];
+  }
+
+  function strokeSmooth(points, R) {
+    const xy = points.map(([r, theta]) => polarPoint(r, theta, R));
+    ctx.beginPath();
+    ctx.moveTo(xy[0][0], xy[0][1]);
+    for (let i = 1; i < xy.length - 1; i++) {
+      const midX = (xy[i][0] + xy[i + 1][0]) / 2;
+      const midY = (xy[i][1] + xy[i + 1][1]) / 2;
+      ctx.quadraticCurveTo(xy[i][0], xy[i][1], midX, midY);
+    }
+    const last = xy[xy.length - 1];
+    ctx.lineTo(last[0], last[1]);
+    ctx.stroke();
+  }
+
+  function fillCircle(x, y, radius, style) {
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, 2 * Math.PI);
+    ctx.fillStyle = style;
+    ctx.fill();
+  }
+
+  function drawSclera(R) {
+    const shade = ctx.createRadialGradient(0, 0, R, 0, 0, SCLERA_RADIUS * R);
+    shade.addColorStop(0, '#F1E2DC');
+    shade.addColorStop(1, '#E4CFC8');
+    fillCircle(0, 0, SCLERA_RADIUS * R, shade);
+  }
+
+  function drawVessels(R) {
+    ctx.strokeStyle = '#BF261F';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const vessel of VESSELS) {
+      ctx.lineWidth = Math.max(1.2, vessel.width * R);
+      strokeSmooth(vessel.points, R);
+    }
+  }
+
+  function drawIris(R) {
+    const body = ctx.createRadialGradient(0, 0, 0, 0, 0, R);
+    body.addColorStop(0, '#594021');
+    body.addColorStop(1, '#8C612E');
+    fillCircle(0, 0, R, body);
+
+    ctx.lineCap = 'butt';
+    for (const fiber of FIBERS) {
+      const [x0, y0] = polarPoint(fiber.r0, fiber.angle, R);
+      const [x1, y1] = polarPoint(fiber.r1, fiber.angle, R);
+      ctx.strokeStyle = fiber.light
+        ? `rgba(255, 226, 170, ${fiber.alpha})`
+        : `rgba(0, 0, 0, ${fiber.alpha})`;
+      ctx.lineWidth = Math.max(0.8, fiber.width * R);
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
+      ctx.stroke();
+    }
+
+    // Colarete: anel ondulado mais claro em volta da pupila.
+    ctx.strokeStyle = 'rgba(196, 154, 92, 0.35)';
+    ctx.lineWidth = Math.max(1, 0.02 * R);
+    ctx.beginPath();
+    for (let deg = 0; deg <= 360; deg += 4) {
+      const a = toRad(deg);
+      const r = 0.46 + 0.02 * Math.sin(7 * a) + 0.012 * Math.sin(13 * a + 1);
+      const [x, y] = polarPoint(r, a, R);
+      if (deg === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    for (const crypt of CRYPTS) {
+      const [x, y] = polarPoint(crypt.radius, crypt.angle, R);
+      fillCircle(x, y, crypt.size * R, `rgba(0, 0, 0, ${crypt.alpha})`);
+    }
+
+    // Nevo às 7 horas: marco de íris bem visível, igual ao do simulador.
+    const [nx, ny] = polarPoint(NEVUS.radius, toRad(NEVUS.angleDeg), R);
+    ctx.beginPath();
+    ctx.ellipse(nx, ny, 0.05 * R, 0.06 * R, 0, 0, 2 * Math.PI);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+    ctx.fill();
+
+    // Anel límbico: borda externa mais escura, como no olho de verdade.
+    ctx.strokeStyle = 'rgba(45, 28, 12, 0.38)';
+    ctx.lineWidth = 0.07 * R;
+    ctx.beginPath();
+    ctx.arc(0, 0, 0.965 * R, 0, 2 * Math.PI);
+    ctx.stroke();
+  }
+
+  function drawIolMarks(R, pupilRadius) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0, 0, pupilRadius, 0, 2 * Math.PI);
+    ctx.clip();
+    const axis = toRad(state.iolAxis);
+    for (const side of [1, -1]) {
+      for (const r of IOL_DOT_RADII) {
+        const [x, y] = polarPoint(side * r, axis, R);
+        fillCircle(x, y, 0.02 * R, '#BFE6FF');
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawLids(R, closure) {
+    if (closure <= 0.001) return;
+    const reach = 1.7 * R;
+    const apex = (1 - closure) * 1.75 * R;   // altura da abertura no meio
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0, 0, SCLERA_RADIUS * R, 0, 2 * Math.PI);
+    ctx.clip();
+    ctx.fillStyle = '#C99C80';
+    ctx.strokeStyle = '#A9785E';
+    ctx.lineWidth = 0.03 * R;
+    for (const direction of [-1, 1]) {     // -1 = pálpebra de cima, 1 = de baixo
+      ctx.beginPath();
+      ctx.moveTo(-reach, 0);
+      ctx.quadraticCurveTo(0, direction * 2 * apex, reach, 0);
+      ctx.lineTo(reach, direction * reach);
+      ctx.lineTo(-reach, direction * reach);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-reach, 0);
+      ctx.quadraticCurveTo(0, direction * 2 * apex, reach, 0);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /// Gabarito de graus: a verdade contra a qual se confere o anel do app.
+  /// Fica preso ao "mundo" (não gira com a ciclotorção), como um anel de Mendez.
+  function drawScale(R) {
+    ctx.strokeStyle = '#8f8f94';
+    ctx.fillStyle = '#b4b4b9';
+    ctx.lineCap = 'butt';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `600 ${clamp(R * 0.11, 9, 24)}px -apple-system, "Segoe UI", sans-serif`;
+    for (let deg = 0; deg < 360; deg += 10) {
+      const major = deg % 30 === 0;
+      const a = toRad(deg);
+      const [x0, y0] = polarPoint(SCALE_INNER, a, R);
+      const [x1, y1] = polarPoint(major ? SCALE_MAJOR : SCALE_MINOR, a, R);
+      ctx.lineWidth = Math.max(1, (major ? 0.014 : 0.008) * R);
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
+      ctx.stroke();
+      if (major) {
+        const [tx, ty] = polarPoint(SCALE_LABEL, a, R);
+        ctx.fillText(String(deg % 180), tx, ty);
+      }
+    }
+  }
+
+  function frame(now) {
+    const { width, height, centerX, centerY, radius: R } = layout();
+    const ratio = window.devicePixelRatio || 1;
+    const move = motionOffset(now);
+    const pupilRadius = state.pupil / 100 * R;
+
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.save();
+    ctx.translate(centerX, centerY);
+    if (state.flip) ctx.rotate(Math.PI);    // a ótica inverte a cena inteira
+    ctx.translate((state.baseX + move.x) * R, (state.baseY + move.y) * R);
+
+    drawSclera(R);
+
+    ctx.save();
+    ctx.rotate(-toRad(state.torsion));      // positivo = anti-horário na tela
+    drawVessels(R);
+    drawIris(R);
+    fillCircle(0, 0, pupilRadius, '#000');
+    if (state.iol) drawIolMarks(R, pupilRadius);
+    ctx.restore();
+
+    if (state.glint) fillCircle(GLINT.x * R, GLINT.y * R, GLINT.radius * R, 'rgba(255, 255, 255, 0.9)');
+    drawLids(R, lidClosure(now));
+    if (state.scale) drawScale(R);
+    ctx.restore();
+
+    requestAnimationFrame(frame);
+  }
+
+  // ---- controles ------------------------------------------------------------
+  function readControl(control) {
+    if (control.type === 'checkbox') return control.checked;
+    return control.type === 'range' ? Number(control.value) : control.value;
+  }
+
+  function writeControl(control, value) {
+    if (control.type === 'checkbox') control.checked = value;
+    else control.value = value;
+  }
+
+  function normalizedAxis(deg) {
+    const d = deg % 180;
+    return d < 0 ? d + 180 : d;
+  }
+
+  function syncControls() {
+    for (const control of boundControls) writeControl(control, state[control.dataset.state]);
+
+    $('torsionOut').textContent = signed(state.torsion) + '°';
+    $('pupilOut').textContent = state.pupil + ' %';
+    $('lidsOut').textContent = state.lids + ' %';
+    $('sizeOut').textContent = state.real ? '12 mm (real)' : state.size + ' %';
+    $('iolOut').textContent = state.iolAxis + '°';
+    $('size').disabled = state.real;
+    $('iolRow').style.display = state.iol ? '' : 'none';
+    $('autoBlink').setAttribute('aria-pressed', String(state.autoBlinkSince !== null));
+    $('motionExpect').textContent = $('motion').selectedOptions[0].dataset.expect;
+    $('bar').style.width = CALIBRATION_BAR_MM * state.pxPerMm + 'px';
+
+    const direction = state.torsion > 0 ? ' (anti-horário)' : state.torsion < 0 ? ' (horário)' : '';
+    const lines = [`Ciclotorção aplicada: <b>${signed(state.torsion)}°</b>${direction}`];
+    if (state.iol) {
+      const onScreen = normalizedAxis(state.iolAxis + state.torsion);
+      lines.push(`LIO: <b>${state.iolAxis}°</b> no olho · <b>${fmt(onScreen)}°</b> na tela`);
+    }
+    if (state.flip) lines.push('Imagem invertida: ligue o <b>180°</b> no app');
+    $('readout').innerHTML = lines.join('<br>');
+  }
+
+  function togglePanel() {
+    document.body.classList.toggle('clean');
+  }
+
+  function toggleFullscreen() {
+    const root = document.documentElement;
+    try {
+      if (document.fullscreenElement || document.webkitFullscreenElement) {
+        (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+        return;
+      }
+      const request = root.requestFullscreen || root.webkitRequestFullscreen;
+      const result = request && request.call(root);
+      if (result && result.catch) result.catch(() => { /* tela cheia negada: segue na janela */ });
+    } catch (_) { /* navegador sem tela cheia */ }
+  }
+
+  function startLidEvent(seconds) {
+    lidEvent = { start: performance.now(), seconds };
+  }
+
+  function keepScreenAwake() {
+    if (!navigator.wakeLock) return;
+    navigator.wakeLock.request('screen').catch(() => { /* sem permissão: a tela pode apagar */ });
+  }
+
+  for (const control of boundControls) {
+    const eventName = control.type === 'range' ? 'input' : 'change';
+    control.addEventListener(eventName, () => setState({ [control.dataset.state]: readControl(control) }));
+  }
+  $('blink').addEventListener('click', () => startLidEvent(BLINK_SECONDS));
+  $('close').addEventListener('click', () => startLidEvent(LONG_CLOSE_SECONDS));
+  $('autoBlink').addEventListener('click', () => setState({
+    autoBlinkSince: state.autoBlinkSince === null ? performance.now() : null,
+  }));
+  $('reset').addEventListener('click', () => setState({ ...DEFAULTS }));
+  $('hide').addEventListener('click', togglePanel);
+  $('show').addEventListener('click', togglePanel);
+  $('full').addEventListener('click', toggleFullscreen);
+
+  canvas.addEventListener('pointerdown', event => {
+    drag = { x: event.clientX, y: event.clientY };
+    canvas.classList.add('dragging');
+    canvas.setPointerCapture(event.pointerId);
+    keepScreenAwake();
+  });
+  canvas.addEventListener('pointermove', event => {
+    if (!drag) return;
+    const { radius } = layout();
+    const sign = state.flip ? -1 : 1;     // cena invertida: o arrasto também inverte
+    state = {
+      ...state,
+      baseX: state.baseX + sign * (event.clientX - drag.x) / radius,
+      baseY: state.baseY + sign * (event.clientY - drag.y) / radius,
+    };
+    drag = { x: event.clientX, y: event.clientY };
+  });
+  const endDrag = () => {
+    drag = null;
+    canvas.classList.remove('dragging');
+  };
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+
+  window.addEventListener('keydown', event => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const tag = event.target.tagName;
+    const key = event.key.toLowerCase();
+    if (tag !== 'SELECT') {
+      if (key === 'h') { togglePanel(); return; }
+      if (key === 'f') { toggleFullscreen(); return; }
+      if (key === 'r') { setState({ ...DEFAULTS }); return; }
+    }
+    if (tag === 'INPUT' || tag === 'SELECT') return;   // as setas são do controle em foco
+    const step = event.shiftKey ? TORSION_KEY_BIG_STEP : TORSION_KEY_STEP;
+    if (key === 'arrowleft') setState({ torsion: clamp(state.torsion - step, -TORSION_LIMIT, TORSION_LIMIT) });
+    if (key === 'arrowright') setState({ torsion: clamp(state.torsion + step, -TORSION_LIMIT, TORSION_LIMIT) });
+  });
+
+  window.addEventListener('resize', resize);
+  resize();
+  syncControls();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

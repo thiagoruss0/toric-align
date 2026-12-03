@@ -169,6 +169,7 @@ de referência — um anel de Mendez digital para conferência rápida.
 | Horizonte por gravidade na lâmpada de fenda, com paciente | ⚠️ **não verificado** |
 | Auto-registro em olho real (vasos de esclera de verdade) | ⚠️ **não verificado** — só olho sintético |
 | Rastreio e detecção do limbo em olho real, na lâmpada de fenda | ⚠️ **não verificado** — só olho sintético; o caminho da câmera real nunca rodou. A conferir no aparelho: se o quadro de vídeo cobre o mesmo campo que a imagem na tela, o encaixe do anel quando a imagem 4:3 deixa faixas pretas (a conta tem teste, a tela nunca foi vista), aquecimento e fluidez no iPhone 12 Pro, e a luz da lâmpada de fenda |
+| Olho virtual de bancada (`Tools/olho-virtual.html`): olho desenhado na tela do Mac, para apontar o iPhone e testar sem paciente | ✅ verificado 2026-12-03 **sem câmera** — imagens da página passadas pelo detector de limbo e pelo registro de vasos do app (mesmo código, compilado no Mac): limbo achado a menos de 1 px do desenhado, no centro e fora dele; giro de +10° lido como 9,99°, de −7,5° como −7,37°, de +10° com a imagem de cabeça para baixo como 10,01° e de +10° com pálpebras 35 % fechadas como 9,96°; olho fechado, nenhum limbo. Piscar a cada 1 s medido na página: uma piscada a cada 1000 ms, parando ao desligar ou zerar. ⚠️ **não verificado** com o iPhone apontado para a tela (foco, reflexo, listras e cintilação da tela) |
 | Toggle 180° na ótica real do microscópio | ⚠️ implementado, **não verificado** na ótica |
 | Deriva do giroscópio ao longo de uma cirurgia | ⚠️ **não medida** |
 | Validação clínica vs marcação manual (≥ 40 olhos) | ⏳ pendente — 0 olhos registrados; o app agora coleta (passo 5) e exporta o CSV, protocolo no rodapé |
@@ -234,6 +235,30 @@ pelo Xcode. Mínimo iOS 17, só iPhone, só paisagem.
 No simulador não há câmera: o app desenha um **olho sintético** com vasos assimétricos, e
 a tela de cirurgia ganha um slider roxo de "ciclotorção simulada" (±15°) para treinar o
 registro sem paciente.
+
+### Olho virtual de bancada
+
+Para testar no iPhone de verdade sem paciente, abra `Tools/olho-virtual.html` no navegador
+do Mac (duplo clique; arquivo único, sem internet) e aponte o iPhone para a tela como se
+ela fosse o olho. O desenho é sempre o mesmo, com as cores e proporções do olho sintético
+do simulador, e em volta dele fica um gabarito de graus fixo para conferir o anel do app.
+
+- **Ciclotorção**: gira o olho de −30° a +30° (positivo = anti-horário, como no app). Tire
+  a foto de referência em 0°, gire o olho na página e veja se o **Auto** da cirurgia lê o
+  mesmo valor.
+- **Movimento**: parado, tremor leve, deriva lenta e saltos de olhar, com o que o anel do
+  app deve fazer em cada um. **Piscar**, **Fechar 2 s** e **Piscar a cada 1 s** (liga e
+  desliga uma piscada por segundo) testam a pálpebra.
+- **Imagem de cabeça para baixo**: gira a cena 180°, como a ótica da lâmpada de fenda,
+  para testar com o 180° do app ligado.
+- **Marcas da LIO tórica**: três pontos de cada lado no eixo escolhido, para o passo de
+  alinhamento. A página mostra o eixo no olho e o eixo que aparece na tela depois do giro.
+- **Tamanho real**: desenha o limbo com 12 mm, depois de calibrar a tela com uma régua.
+
+Brilho da tela no máximo, sala com pouca luz e sem reflexo na tela. O que isto exercita é
+o caminho do aparelho (câmera, foco, rastreio, registro) com resposta conhecida. Não
+substitui olho real: tela tem brilho próprio e pode dar listras na imagem, e vaso, luz de
+fenda e pálpebra de verdade só aparecem na lâmpada de fenda.
 
 O ícone é gerado por código e versionado:
 
