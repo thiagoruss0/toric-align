@@ -1,5 +1,11 @@
 # ToricAlign
 
+**English summary.** ToricAlign is an open-source iPhone app that helps align toric intraocular lenses (IOLs) during cataract surgery. A gravity-leveled reference photo is taken at the slit lamp with the patient seated; at the surgical microscope, through a beam-splitter adapter (MicroREC), the app overlays the reference, a limbal protractor and the target axis on live video, and registers scleral vessels to correct for cyclotorsion. It makes no network calls, keeps all data on the device, and includes a per-case validation log with CSV export. Status: early (v0.3), 40 unit tests, tested on synthetic eyes and on-device; not yet validated on real eyes.
+
+**Investigational use only.** This is an aid, not a medical device: it does not replace clinical judgment or biometry, has no regulatory clearance (ANVISA, FDA, CE), and must be checked against standard manual marking. Provided as is, without warranty.
+
+Licensed under [Apache-2.0](LICENSE). The documentation below is in Portuguese; issues and pull requests in English are welcome.
+
 App iPhone de auxílio à marcação do eixo de **LIO tórica** em cirurgia de catarata,
 usando o iPhone acoplado ao **split beam MicroREC** (câmera traseira, paisagem) no
 microscópio cirúrgico e na lâmpada de fenda.
