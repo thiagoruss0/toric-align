@@ -197,7 +197,9 @@ final class LimbusTrackingTests: XCTestCase {
     }
 
     /// O olho sintético do simulador, fora do centro e em dois zooms, achado
-    /// onde foi desenhado: limbo de raio 0,32 × altura × zoom.
+    /// onde foi desenhado: limbo de raio 0,32 × altura × zoom. O zoom é
+    /// digital, amplia a imagem a partir do centro: o olho fora do centro
+    /// fica também mais longe dele, na mesma proporção, como no aparelho.
     @MainActor
     func testFindsTheSyntheticEyeWhereItWasDrawn() throws {
         let size = CGSize(width: 800, height: 500)
@@ -206,8 +208,10 @@ final class LimbusTrackingTests: XCTestCase {
             let image = try XCTUnwrap(
                 SyntheticEyeView.renderImage(size: size, zoom: zoom, eyeOffset: offset)?.cgImage)
             let estimate = try XCTUnwrap(LimbusDetector.detect(inPhoto: image), "zoom \(zoom)")
-            XCTAssertEqual(estimate.centerX, (400 + 0.10 * 500) / 800, accuracy: 0.005, "zoom \(zoom)")
-            XCTAssertEqual(estimate.centerY, (250 + 0.04 * 500) / 500, accuracy: 0.008, "zoom \(zoom)")
+            XCTAssertEqual(estimate.centerX, (400 + 0.10 * 500 * zoom) / 800, accuracy: 0.005,
+                           "zoom \(zoom)")
+            XCTAssertEqual(estimate.centerY, (250 + 0.04 * 500 * zoom) / 500, accuracy: 0.008,
+                           "zoom \(zoom)")
             XCTAssertEqual(estimate.radiusFraction, 0.32 * 500 * zoom / 800, accuracy: 0.005,
                            "zoom \(zoom)")
         }
@@ -254,6 +258,17 @@ final class LimbusTrackingTests: XCTestCase {
         XCTAssertFalse(jumped.isLocked)
         XCTAssertEqual(try XCTUnwrap(jumped.estimate).centerX, 0.7, accuracy: 1e-9,
                        "alvo novo entra sem média com o antigo")
+    }
+
+    /// Pupila muito dilatada: 9 mm num limbo de 11,7 mm, 0,77 do tamanho. Se
+    /// o rastreio a tomasse pelo mesmo alvo, a média puxaria o anel do limbo
+    /// para ela aos poucos, sem a tela de cirurgia ser consultada.
+    func testADilatedPupilIsNotTheSameTargetAsTheLimbus() {
+        let onLimbus = LimbusTrackState().updated(with: estimate()).updated(with: estimate())
+        XCTAssertFalse(onLimbus.updated(with: estimate(radius: 0.2 * 0.77)).isLocked,
+                       "0,77 do limbo é outro círculo: a trava recomeça")
+        XCTAssertTrue(onLimbus.updated(with: estimate(radius: 0.2 * 0.9)).isLocked,
+                      "variação pequena de tamanho continua sendo o mesmo olho")
     }
 
     func testSteadyOnlyWhenTheEyeStopsMoving() {
@@ -310,10 +325,77 @@ final class LimbusTrackingTests: XCTestCase {
         first.cancel()
         await first.value
 
+        // A segunda execução anota o estado no primeiro pedido de quadro,
+        // antes de qualquer leitura. Esperar a trava cair não serviria de
+        // prova: sem quadros ela cai sozinha em menos de um segundo.
+        XCTAssertTrue(tracker.state.isLocked, "a primeira execução deixa a trava para trás")
         camera.frame = nil
-        let second = Task { await tracker.run { camera.frame } }
+        let notes = SecondRun()
+        let second = Task {
+            await tracker.run {
+                if notes.stateAtFirstRead == nil { notes.stateAtFirstRead = tracker.state }
+                return camera.frame
+            }
+        }
         defer { second.cancel() }
-        await waitUntil("recomeça vazio", timeout: 1) { tracker.state == LimbusTrackState() }
+        await waitUntil("pede o primeiro quadro") { notes.stateAtFirstRead != nil }
+        XCTAssertEqual(notes.stateAtFirstRead, LimbusTrackState(),
+                       "a trava antiga some antes da primeira leitura")
+    }
+
+    /// O que o teste do recomeço anota de dentro do laço do rastreio.
+    @MainActor
+    private final class SecondRun {
+        var stateAtFirstRead: LimbusTrackState?
+    }
+
+    /// O que o teste do zoom anota de dentro do laço do rastreio.
+    @MainActor
+    private final class ZoomDuringRead {
+        var radiusBeforeZoom: Double?
+        var stateRightAfterZoom: LimbusTrackState?
+        var stateAfterTheLateFrame: LimbusTrackState?
+    }
+
+    /// O zoom muda enquanto um quadro é lido: a medida desse quadro está na
+    /// escala antiga. Misturá-la com a estimativa, que já foi para a escala
+    /// nova, puxaria o anel de volta a cada leitura enquanto o zoom se move.
+    @MainActor
+    func testAMeasurementTakenAcrossAZoomChangeIsThrownAway() async throws {
+        let eye = try eyeImage(EyeSpec())
+        let tracker = LimbusTracker()
+        let notes = ZoomDuringRead()
+        let zoomRatio = 1.1
+        let loop = Task {
+            await tracker.run {
+                if notes.radiusBeforeZoom != nil {
+                    // Primeira leitura depois do quadro atrasado: guarda o que
+                    // ele deixou. Daqui em diante a câmera não entrega mais nada.
+                    if notes.stateAfterTheLateFrame == nil {
+                        notes.stateAfterTheLateFrame = tracker.state
+                    }
+                    return nil
+                }
+                if tracker.state.isLocked, let radius = tracker.state.estimate?.radiusFraction {
+                    // O zoom muda aqui, e o quadro entregue ainda é o de antes.
+                    notes.radiusBeforeZoom = radius
+                    tracker.zoomChanged(byRatio: zoomRatio)
+                    notes.stateRightAfterZoom = tracker.state
+                }
+                return eye
+            }
+        }
+        defer { loop.cancel() }
+
+        await waitUntil("lê o quadro seguinte ao do zoom") { notes.stateAfterTheLateFrame != nil }
+        let before = try XCTUnwrap(notes.radiusBeforeZoom)
+        let after = try XCTUnwrap(notes.stateAfterTheLateFrame?.estimate)
+        XCTAssertEqual(after.radiusFraction, before * zoomRatio, accuracy: 1e-9,
+                       "a estimativa fica na escala nova, sem média com o quadro antigo")
+        // Nem acerto nem falha: se o quadro atrasado contasse como falha, três
+        // passos seguidos do controle de zoom soltariam a trava.
+        XCTAssertEqual(notes.stateAfterTheLateFrame, notes.stateRightAfterZoom,
+                       "o quadro atrasado não muda nada: nem acerto, nem falha")
     }
 
     func testAnEmptyTrackStaysEmptyWhileNothingIsFound() {

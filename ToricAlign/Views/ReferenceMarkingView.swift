@@ -29,6 +29,9 @@ struct ReferenceMarkingView: View {
     /// Zoom de visualização da imagem (pinça). Não altera a foto salva.
     @State private var imageZoom: CGFloat = 1
     @State private var zoomStart: CGFloat? = nil
+    /// Largura do bisturi (preferência deste iPhone) para a incisão em escala.
+    @AppStorage(IncisionGeometry.widthPreferenceKey)
+    private var incisionWidthMM = IncisionGeometry.defaultWidthMM
 
     private var surgicalCase: SurgicalCase? {
         store.cases.first { $0.id == caseID }
@@ -141,7 +144,8 @@ struct ReferenceMarkingView: View {
             .position(center)
 
         AxisLinesView(radius: radius, targetAxisDeg: targetAxis,
-                      incisionAxisDeg: incision, rhexisFraction: nil)
+                      incisionAxisDeg: incision,
+                      incisionWidthMM: incisionWidthMM, rhexisFraction: nil)
             .frame(width: radius * 3.2, height: radius * 3.2)
             .position(center)
 

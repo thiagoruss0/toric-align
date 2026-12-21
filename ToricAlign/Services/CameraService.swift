@@ -280,6 +280,27 @@ extension CameraService: AVCapturePhotoCaptureDelegate {
     }
 }
 
+// MARK: quadro para o rastreio do limbo
+
+extension CameraService {
+    /// Lado maior do quadro pedido à câmera para o rastreio (pixels).
+    static let trackingFrameMaxDimension: CGFloat = 480
+    /// Idade máxima do quadro usado pelo rastreio (segundos). A câmera entrega
+    /// um a cada ~33 ms; meio segundo sem quadro novo é câmera parada.
+    static let trackingFrameMaxAge: TimeInterval = 0.5
+
+    /// Quadro mais recente da câmera, reduzido e em tons de cinza, para o
+    /// rastreio do limbo. Nil se a câmera não tem imagem recente. A conversão
+    /// roda fora da thread principal. Usado pela captura e pela cirurgia.
+    func latestTrackingFrame() async -> GrayImage? {
+        await Task.detached(priority: .userInitiated) { [self] in
+            latestFrameCGImage(maxDimension: Self.trackingFrameMaxDimension,
+                               maxAge: Self.trackingFrameMaxAge)
+                .flatMap { GrayImage(cgImage: $0, maxWidth: LimbusDetector.trackingWidth) }
+        }.value
+    }
+}
+
 extension UIImage {
     /// Redesenha a imagem com orientação .up para que as coordenadas
     /// normalizadas dos marcos anatômicos sejam estáveis.

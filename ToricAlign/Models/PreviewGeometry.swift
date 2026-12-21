@@ -36,3 +36,40 @@ struct PreviewGeometry: Equatable {
         CGFloat(frameWidthFraction) * frameRect.width
     }
 }
+
+/// Círculo do limbo em pontos da tela: onde desenhar o que acompanha o olho.
+struct LimbusOnScreen: Equatable {
+    var center: CGPoint
+    var radius: CGFloat
+}
+
+extension LimbusTrackState {
+    /// Onde o limbo rastreado aparece na tela. Nil enquanto o rastreio não
+    /// travou ou depois que soltou: aí quem desenha decide o que fazer sem o
+    /// olho. Durante uma piscada (até duas leituras perdidas) continua
+    /// devolvendo a última posição.
+    func limbusOnScreen(viewSize: CGSize, flip180: Bool) -> LimbusOnScreen? {
+        guard isLocked, let estimate, viewSize.width > 0, viewSize.height > 0 else { return nil }
+        let geometry = PreviewGeometry(viewSize: viewSize,
+                                       frameAspect: CGFloat(estimate.aspect),
+                                       flip180: flip180)
+        return LimbusOnScreen(
+            center: geometry.viewPoint(normalizedX: estimate.centerX,
+                                       normalizedY: estimate.centerY),
+            radius: geometry.viewLength(frameWidthFraction: estimate.radiusFraction))
+    }
+}
+
+extension LimbusOnScreen {
+    /// O mesmo círculo depois de o zoom digital da câmera mudar. O zoom
+    /// amplia a imagem a partir do centro do quadro, que é o centro da tela:
+    /// o círculo cresce e se afasta do centro na mesma proporção. Uma razão
+    /// que não é positiva não muda nada.
+    func rescaled(byZoomRatio ratio: CGFloat, around viewCenter: CGPoint) -> LimbusOnScreen {
+        guard ratio > 0 else { return self }
+        return LimbusOnScreen(
+            center: CGPoint(x: viewCenter.x + (center.x - viewCenter.x) * ratio,
+                            y: viewCenter.y + (center.y - viewCenter.y) * ratio),
+            radius: radius * ratio)
+    }
+}

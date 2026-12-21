@@ -5,7 +5,9 @@ import SwiftUI
 /// aparece como "fantasma" sobre o vídeo ao vivo; o cirurgião gira/ajusta até
 /// os vasos coincidirem — essa rotação absorve a ciclotorção (média ~4°,
 /// até ±12°) e o giro da montagem. O transferidor e o eixo alvo acompanham o
-/// registro. A trava de giroscópio mantém o overlay estável se o iPhone ou o
+/// registro. O rastreio do limbo leva o overlay junto quando o paciente move
+/// o olho: posição e tamanho; a rotação continua do cirurgião ou do Auto. A
+/// trava de giroscópio mantém o overlay estável se o iPhone ou o
 /// microscópio girarem (deriva lenta; o alinhamento visual é a verdade).
 struct SurgeryView: View {
     @EnvironmentObject var store: CaseStore
@@ -15,16 +17,31 @@ struct SurgeryView: View {
 
     var surgicalCase: SurgicalCase?
 
-    // Registro do overlay sobre o olho ao vivo.
-    @State private var regCenter: CGPoint = .zero
-    @State private var regRadius: CGFloat = 150
+    // Registro do overlay sobre o olho ao vivo: onde ele está e se a trava
+    // do rastreio o leva ou espera o cirurgião. O tamanho de referência vale
+    // pela tela inteira, também com o rastreio desligado e religado.
+    @State private var placement = SurgeryOverlayPlacement(center: .zero, radius: 150)
     /// Rotação anatômica aplicada (graus, anti-horário positivo na tela).
     @State private var regRotation: Double = 0
     @State private var centerInitialized = false
 
-    // Fantasma da referência.
-    @State private var ghostOpacity: Double = 0.45
+    // Rastreio do limbo: o overlay acompanha o olho quando o paciente o move.
+    // Com o olho travado, posição e tamanho são do rastreio; sem trava (ou
+    // com o rastreio desligado) voltam a ser da mão do cirurgião. O giro é
+    // sempre da mão ou do Auto: o rastreio não mede rotação.
+    @StateObject private var tracker = LimbusTracker()
+    /// Lembrado entre usos, separado do rastreio da captura.
+    @AppStorage("surgeryLimbusTracking") private var trackingEnabled = true
+
+    // Fantasma da referência. A opacidade é lembrada entre usos; o anel de
+    // graus e os eixos não dependem dela e ficam sempre visíveis.
+    @AppStorage("surgeryGhostOpacity") private var ghostOpacity: Double = 0.45
     @State private var showGhost = true
+
+    /// Largura do bisturi para desenhar a incisão em escala (preferência
+    /// deste iPhone, a mesma do planejamento).
+    @AppStorage(IncisionGeometry.widthPreferenceKey)
+    private var incisionWidthMM = IncisionGeometry.defaultWidthMM
 
     // Estabilização por giroscópio (rotação em torno do eixo da câmera).
     @State private var gyroLocked = false
@@ -39,22 +56,39 @@ struct SurgeryView: View {
     @State private var showCross = true
     @State private var freeTargetAxis: Double = 90
 
-    // Simulador: ciclotorção falsa aplicada ao olho sintético para treinar registro.
+    // Simulador: ciclotorção falsa aplicada ao olho sintético para treinar
+    // registro, e olho fora do centro para o rastreio ter o que seguir.
     @State private var simCyclotorsion: Double = 8
+    @State private var simEyeShift: Double = 0
 
     // Registro automático (v2).
     @State private var viewSize: CGSize = .zero
     @State private var autoBusy = false
-    @State private var autoMessage: String? = nil
-    @State private var autoMessageIsWarning = false
+    /// Recados da cápsula do topo: o resultado, que fica, e os lembretes, que
+    /// passam por cima dele por alguns segundos (ver `SurgeryNotes`).
+    @State private var notes = SurgeryNotes()
     /// Último resultado do Auto que foi aceito (aplicado ao overlay). Vai
     /// para o caso em "Gravar" como covariável da validação.
     @State private var acceptedAuto: VesselRegistration.Result? = nil
 
-    // Gestos (padrão base + delta).
-    @State private var dragStart: CGPoint? = nil
-    @State private var scaleStart: CGFloat? = nil
-    @State private var rotationStart: Double? = nil
+    /// Gestos da mão em curso sobre o overlay (ver `OverlayHandGestures`).
+    @State private var hand = OverlayHandGestures()
+
+    /// Ciano vivo do anel de graus: contrasta com o vermelho dos vasos e do
+    /// reflexo da pupila, e não se confunde com o verde do eixo alvo nem com
+    /// o amarelo da incisão.
+    private static let ringColor = Color(red: 0.2, green: 0.95, blue: 1.0)
+    /// Duração da transição do overlay entre duas leituras do rastreio.
+    private static let trackingStepSeconds = 0.1
+    private static let trackedPlacementHint =
+        "Rastreio ligado: a posição segue o olho. Desligue Rastrear para mover à mão."
+    private static let heldLockNote =
+        "O rastreio achou um círculo de outro tamanho (tracejado laranja). Se for o limbo, toque em Usar círculo."
+    private static let oversizedOverlayNote =
+        "Zoom alto: o limbo não cabe na tela e o anel aparece menor que ele. Diminua o zoom para conferir tamanho e incisão."
+    private static let turnedImageNote = "Imagem girada 180°: confira de novo a rotação."
+    private static let turnedImageWithIncisionNote =
+        "Imagem girada 180°: confira de novo a rotação e o lado da incisão."
 
     private var referenceImage: UIImage? {
         guard let surgicalCase else { return nil }
@@ -75,45 +109,74 @@ struct SurgeryView: View {
         MotionService.normalizeDeg(regRotation + gyroExtra)
     }
 
+    private var simEyeOffset: CGSize {
+        camera.isSimulator ? SyntheticEyeView.benchOffset(shift: simEyeShift) : .zero
+    }
+
+    private var trackingStatus: LimbusTrackingStatus {
+        LimbusTrackingStatus(enabled: trackingEnabled, state: tracker.state,
+                             isHeld: placement.isHolding)
+    }
+
+    /// Onde o rastreio vê o círculo travado, na tela. Nil sem trava ou com o
+    /// rastreio desligado.
+    private var trackedLimbus: LimbusOnScreen? {
+        trackedLimbus(for: tracker.state, in: viewSize, turned180: flip180)
+    }
+
+    private func trackedLimbus(for state: LimbusTrackState, in size: CGSize,
+                               turned180: Bool) -> LimbusOnScreen? {
+        guard trackingEnabled else { return nil }
+        return state.limbusOnScreen(viewSize: size, flip180: turned180)
+    }
+
     var body: some View {
         GeometryReader { geo in
             ZStack {
                 CameraPreviewView(camera: camera, flip180: flip180,
-                                  simulatedCyclotorsionDeg: simCyclotorsion)
+                                  simulatedCyclotorsionDeg: simCyclotorsion,
+                                  simulatedEyeOffset: simEyeOffset)
 
                 overlayStack
 
+                // Os gestos da mão têm uma camada só deles, embaixo dos
+                // controles: nenhum toque num controle passa por ela.
+                HandGestureLayer { handle($0) }
+
                 VStack {
                     topBar
-                    if let autoMessage {
-                        Text(autoMessage)
-                            .font(.caption.bold().monospacedDigit())
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                            .background(autoMessageIsWarning ? .orange.opacity(0.85) : .green.opacity(0.75),
-                                        in: Capsule())
-                            .foregroundStyle(.black)
+                    // Os recados só informam: um gesto pode começar em cima
+                    // deles, como em qualquer área livre da tela.
+                    Group {
+                        if placement.isLargerThanDrawn {
+                            StatusNoteCapsule(note: .warning(Self.oversizedOverlayNote))
+                        }
+                        if let note = notes.shown {
+                            StatusNoteCapsule(note: note)
+                        }
                     }
+                    .allowsHitTesting(false)
                     Spacer()
                     bottomBar
                 }
                 .padding(10)
             }
-            .contentShape(Rectangle())
-            .gesture(combinedGesture)
             .onAppear {
                 viewSize = geo.size
                 if !centerInitialized {
-                    regCenter = CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
-                    regRadius = min(geo.size.width, geo.size.height) * 0.3
+                    placement = SurgeryOverlayPlacement(
+                        center: CGPoint(x: geo.size.width / 2, y: geo.size.height / 2),
+                        radius: min(geo.size.width, geo.size.height) * 0.3)
                     centerInitialized = true
                 }
             }
             .onChange(of: geo.size) { _, newSize in
                 viewSize = newSize
+                syncWithTracker(in: newSize, turned180: flip180)
             }
         }
         .ignoresSafeArea()
+        .keepsScreenAwake()
         .toolbar(.hidden, for: .navigationBar)
         .onAppear {
             camera.requestAndStart()
@@ -127,6 +190,36 @@ struct SurgeryView: View {
             guard gyroLocked else { return }
             gyroExtra = (gyroInverted ? 1 : -1) * twist
         }
+        .task(id: trackingEnabled) {
+            guard trackingEnabled else {
+                tracker.reset()
+                return
+            }
+            await tracker.run { await currentFrame() }
+        }
+        .task(id: notes.reminderTurn) {
+            // Conta o tempo do lembrete à vista. Cada lembrete novo, ou o
+            // mesmo dado de novo, muda a vez e recomeça a contagem.
+            let turn = notes.reminderTurn
+            guard notes.reminder != nil else { return }
+            try? await Task.sleep(for: StatusNote.reminderDuration)
+            guard !Task.isCancelled else { return }
+            notes = notes.afterReminderTimedOut(turn: turn)
+        }
+        .onChange(of: tracker.state) { _, _ in
+            syncWithTracker(in: viewSize, turned180: flip180)
+        }
+        .onChange(of: camera.zoom) { old, new in
+            rescaleOverlay(fromZoom: old, toZoom: new)
+        }
+        .onChange(of: flip180) { _, turned in
+            syncWithTracker(in: viewSize, turned180: turned)
+            // A imagem virou e o overlay não: o giro acertado antes e o lado
+            // da incisão deixam de valer. Com o rastreio o anel volta sozinho
+            // para cima do olho, então nada mais na tela denuncia isso.
+            notes = notes.reminding(.warning(surgicalCase?.incisionAxisDeg == nil
+                ? Self.turnedImageNote : Self.turnedImageWithIncisionNote))
+        }
     }
 
     // MARK: overlay registrado
@@ -137,7 +230,13 @@ struct SurgeryView: View {
 
     @ViewBuilder
     private var overlayStack: some View {
-        // Fantasma da foto de referência com marcos, ancorado no limbo.
+        // Tudo aqui é desenhado com o raio que cabe na tela; o verdadeiro
+        // pode ser maior com zoom alto (ver `SurgeryOverlayPlacement`).
+        let regCenter = placement.center
+        let regRadius = placement.drawnRadius
+
+        // Fantasma da foto de referência com marcos, ancorado no limbo. Os
+        // marcos ficam inteiros, mesmo os de dentro do limbo.
         if showGhost, let image = referenceImage, let ref = surgicalCase?.reference,
            ref.limbusRadiusFraction > 0.01 {
             let imgSize = image.size
@@ -148,9 +247,16 @@ struct SurgeryView: View {
             let cy = CGFloat(ref.limbusCenterY)
 
             ZStack(alignment: .topLeading) {
+                // A íris da foto fica de fora: com a pupila dilatada ela não
+                // alinha nada e tapa o cristalino e a capsulorrexe.
                 Image(uiImage: image)
                     .resizable()
                     .frame(width: w, height: h)
+                    .mask {
+                        GhostIrisCutout(limbusCenter: CGPoint(x: cx * w, y: cy * h),
+                                        limbusRadius: regRadius)
+                            .fill(style: FillStyle(eoFill: true))
+                    }
                 ForEach(ref.landmarks) { mark in
                     Circle()
                         .stroke(.yellow, lineWidth: 2)
@@ -166,18 +272,29 @@ struct SurgeryView: View {
             .allowsHitTesting(false)
         }
 
-        // Transferidor + eixos, girando junto com o registro.
+        // Transferidor + eixos, girando junto com o registro. Ficam por cima
+        // da foto e não dependem da opacidade dela: cor cheia e contorno
+        // escuro, para continuarem legíveis com a foto em 100 %.
         Group {
-            ProtractorView(radius: regRadius, showCross: showCross)
+            ProtractorView(radius: regRadius, lineColor: Self.ringColor,
+                           showCross: showCross, highContrast: true)
             AxisLinesView(radius: regRadius,
                           targetAxisDeg: targetAxis,
                           incisionAxisDeg: surgicalCase?.incisionAxisDeg,
-                          rhexisFraction: showRhexis ? rhexisFraction : nil)
+                          incisionWidthMM: incisionWidthMM,
+                          rhexisFraction: showRhexis ? rhexisFraction : nil,
+                          highContrast: true)
         }
         .frame(width: regRadius * 3.4, height: regRadius * 3.4)
         .rotationEffect(overlayScreenAngle)
         .position(regCenter)
         .allowsHitTesting(false)
+
+        // Círculo que o rastreio travou mas não levou o overlay: fica à
+        // vista para o cirurgião decidir se é o limbo.
+        if trackingStatus == .held, let candidate = trackedLimbus {
+            HeldCircleMarker(limbus: candidate)
+        }
     }
 
     // MARK: barras
@@ -207,27 +324,37 @@ struct SurgeryView: View {
                 Text(String(format: "Rotação (ciclotorção): %+.1f°", totalRotation))
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(abs(totalRotation) > 12 ? .red : .secondary)
+                if let incision = surgicalCase?.incisionAxisDeg {
+                    Text(IncisionGeometry.summary(axisDeg: incision, widthMM: incisionWidthMM))
+                        .font(.caption.bold().monospacedDigit())
+                        .foregroundStyle(AxisLinesView.incisionColor)
+                }
             }
             .padding(8)
             .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 10))
+            // Letreiro: só informa, e um gesto pode começar em cima dele.
+            .allowsHitTesting(false)
 
             Spacer()
 
-            if let target = targetAxis {
-                Text(String(format: "EIXO ALVO %.1f°", target))
-                    .font(.title3.bold().monospacedDigit())
-                    .foregroundStyle(.green)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 10))
-            } else {
-                Text("SEM EIXO — defina no Planejamento")
-                    .font(.caption.bold())
-                    .foregroundStyle(.orange)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 10))
+            Group {
+                if let target = targetAxis {
+                    Text(String(format: "EIXO ALVO %.1f°", target))
+                        .font(.title3.bold().monospacedDigit())
+                        .foregroundStyle(.green)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 10))
+                } else {
+                    Text("SEM EIXO — defina no Planejamento")
+                        .font(.caption.bold())
+                        .foregroundStyle(.orange)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 10))
+                }
             }
+            .allowsHitTesting(false)
 
             // "Estabilizar": usa o giroscópio para manter o overlay fixo no
             // olho se o iPhone/microscópio girar. Ligado = compensação ativa.
@@ -273,121 +400,125 @@ struct SurgeryView: View {
         )
     }
 
-    /// Duas fileiras compactas para caber em telas de 6,1" (iPhone 12 Pro):
+    /// Fileiras compactas para caber em telas de 6,1" (iPhone 12 Pro):
     /// registro em cima, câmera/visual embaixo.
     private var bottomBar: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                // Opacidade do fantasma / eixo do modo livre.
-                if referenceImage != nil {
-                    HStack(spacing: 6) {
-                        Button {
-                            showGhost.toggle()
-                        } label: {
-                            Image(systemName: showGhost ? "eye.fill" : "eye.slash")
-                        }
-                        .buttonStyle(.plain)
-                        Slider(value: $ghostOpacity, in: 0.05...0.9)
-                            .frame(width: 90)
-                    }
-                    .padding(6)
-                    .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 10))
-                } else if surgicalCase == nil {
-                    HStack(spacing: 6) {
-                        Text("Alvo").font(.caption2)
-                        Slider(value: $freeTargetAxis, in: 0...180, step: 0.5)
-                            .frame(width: 110)
-                    }
-                    .padding(6)
-                    .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 10))
-                }
+            registrationRow
+            visualRow
+            if camera.isSimulator {
+                SimulatorBenchRow(cyclotorsionDeg: $simCyclotorsion, eyeShift: $simEyeShift)
+            }
+        }
+    }
 
-                // Ajuste fino de rotação.
-                HStack(spacing: 4) {
-                    fineButton("-1", -1)
-                    fineButton("-0,1", -0.1)
-                    fineButton("+0,1", 0.1)
-                    fineButton("+1", 1)
+    /// Foto fantasma (ou eixo do modo livre), rastreio, giro fino e Auto.
+    private var registrationRow: some View {
+        HStack(spacing: 8) {
+            if referenceImage != nil {
+                GhostOpacityControl(isShown: $showGhost, opacity: $ghostOpacity)
+            } else if surgicalCase == nil {
+                HStack(spacing: 6) {
+                    Text("Alvo").font(.caption2)
+                    Slider(value: $freeTargetAxis, in: 0...180, step: 0.5)
+                        .frame(width: 110)
                 }
-                .padding(5)
-                .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 10))
-                .fixedSize()
-
-                // Registro automático dos vasos (v2): posicione o círculo no
-                // limbo; o algoritmo resolve a rotação.
-                if surgicalCase?.reference != nil {
-                    Button {
-                        runAutoRegistration()
-                    } label: {
-                        Group {
-                            if autoBusy {
-                                ProgressView().tint(.white)
-                            } else {
-                                Label("Auto", systemImage: "wand.and.stars")
-                                    .font(.caption.bold())
-                            }
-                        }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 8)
-                        .background(.blue.opacity(0.8), in: RoundedRectangle(cornerRadius: 10))
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(autoBusy)
-                }
-                Spacer()
+                .controlChip()
             }
 
-            HStack(spacing: 8) {
-                Toggle(isOn: $showCross) {
-                    Text("Cruz").font(.caption.bold())
-                }
-                .toggleStyle(.button)
-                .tint(.cyan)
+            LimbusTrackingToggle(isOn: $trackingEnabled, status: trackingStatus)
+            if trackingStatus == .held {
+                AcceptHeldCircleButton { acceptHeldCircle() }
+            }
 
-                Toggle(isOn: $showRhexis) {
-                    Text("Rexe").font(.caption.bold())
-                }
-                .toggleStyle(.button)
-                .tint(.cyan)
+            // Ajuste fino de rotação.
+            HStack(spacing: 4) {
+                fineButton("-1", -1)
+                fineButton("-0,1", -0.1)
+                fineButton("+0,1", 0.1)
+                fineButton("+1", 1)
+            }
+            .padding(5)
+            .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 10))
+            .fixedSize()
 
-                Toggle(isOn: $flip180) {
-                    Text("180°").font(.caption.bold())
-                }
-                .toggleStyle(.button)
-
-                if camera.isSimulator {
-                    HStack(spacing: 4) {
-                        Text("Ciclo").font(.caption2)
-                        Slider(value: $simCyclotorsion, in: -15...15, step: 0.5)
-                            .frame(width: 80)
-                        Text(String(format: "%+.1f°", simCyclotorsion))
-                            .font(.caption2.monospacedDigit())
-                    }
-                    .padding(6)
-                    .background(.purple.opacity(0.4), in: RoundedRectangle(cornerRadius: 10))
-                }
-
-                HStack(spacing: 4) {
-                    Image(systemName: "plus.magnifyingglass")
-                    Slider(value: $camera.zoom, in: 1...camera.maxZoom)
-                        .frame(width: 90)
-                }
-                .padding(6)
-                .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 10))
-
+            // Registro automático dos vasos (v2): com o círculo no limbo (pelo
+            // rastreio ou à mão), o algoritmo resolve a rotação.
+            if surgicalCase?.reference != nil {
                 Button {
-                    camera.toggleLock()
+                    runAutoRegistration()
                 } label: {
-                    Image(systemName: camera.isLocked ? "lock.fill" : "lock.open")
-                        .font(.caption.bold())
-                        .padding(8)
-                        .background(camera.isLocked ? .yellow.opacity(0.8) : .black.opacity(0.55),
-                                    in: RoundedRectangle(cornerRadius: 10))
-                        .foregroundStyle(camera.isLocked ? .black : .white)
+                    Group {
+                        if autoBusy {
+                            ProgressView().tint(.white)
+                        } else {
+                            Label("Auto", systemImage: "wand.and.stars")
+                                .font(.caption.bold())
+                        }
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 8)
+                    .background(.blue.opacity(0.8), in: RoundedRectangle(cornerRadius: 10))
                 }
                 .buttonStyle(.plain)
-                Spacer()
+                .disabled(autoBusy)
             }
+            Spacer()
+        }
+    }
+
+    /// Guias (cruz, rexe), giro de 180°, largura da incisão, zoom e trava.
+    private var visualRow: some View {
+        HStack(spacing: 8) {
+            Toggle(isOn: $showCross) {
+                Text("Cruz").font(.caption.bold())
+            }
+            .toggleStyle(.button)
+            .tint(.cyan)
+
+            Toggle(isOn: $showRhexis) {
+                Text("Rexe").font(.caption.bold())
+            }
+            .toggleStyle(.button)
+            .tint(.cyan)
+
+            Toggle(isOn: $flip180) {
+                Text("180°").font(.caption.bold())
+            }
+            .toggleStyle(.button)
+
+            // Só quando o caso tem incisão marcada no planejamento.
+            if surgicalCase?.incisionAxisDeg != nil {
+                HStack(spacing: 6) {
+                    Text("Incisão")
+                        .font(.caption2.bold())
+                        .foregroundStyle(AxisLinesView.incisionColor)
+                    IncisionWidthPicker(widthMM: $incisionWidthMM)
+                        .frame(width: 96)
+                    Text("mm").font(.caption2)
+                }
+                .controlChip()
+            }
+
+            HStack(spacing: 4) {
+                Image(systemName: "plus.magnifyingglass")
+                Slider(value: $camera.zoom, in: 1...camera.maxZoom)
+                    .frame(width: 90)
+            }
+            .controlChip()
+
+            Button {
+                camera.toggleLock()
+            } label: {
+                Image(systemName: camera.isLocked ? "lock.fill" : "lock.open")
+                    .font(.caption.bold())
+                    .padding(8)
+                    .background(camera.isLocked ? .yellow.opacity(0.8) : .black.opacity(0.55),
+                                in: RoundedRectangle(cornerRadius: 10))
+                    .foregroundStyle(camera.isLocked ? .black : .white)
+            }
+            .buttonStyle(.plain)
+            Spacer()
         }
     }
 
@@ -414,6 +545,83 @@ struct SurgeryView: View {
         motion.setTwistBaseline()
     }
 
+    // MARK: rastreio do limbo
+
+    /// Aplica uma posição nova do overlay vinda do rastreio. Quando ele muda
+    /// o círculo de lugar ou de tamanho, a passagem é suave; o recado da
+    /// trava retida entra e sai junto com a retenção.
+    private func apply(_ next: SurgeryOverlayPlacement) {
+        if next.isHolding != placement.isHolding {
+            showHeldLockNote(next.isHolding)
+        }
+        guard next.circle != placement.circle else {
+            placement = next
+            return
+        }
+        // Um dedo pode estar parado no vidro, com um gesto em curso, enquanto
+        // o rastreio leva o anel. A mão percebe sozinha, no próximo aviso,
+        // que o anel não está onde ela o deixou (ver `OverlayHandGestures`).
+        withAnimation(.linear(duration: Self.trackingStepSeconds)) {
+            placement = next
+        }
+    }
+
+    /// Mostra à porta o estado do rastreio como ele está AGORA: ela diz se
+    /// esta trava leva o overlay ou fica retida (ver `TrackedPlacementGate`).
+    ///
+    /// É chamado a cada leitura nova e também quando a própria tela muda
+    /// (tamanho, giro de 180°) e o mesmo olho passa a estar noutro ponto.
+    /// Lê `tracker.state` na hora, e não o valor que veio no aviso da
+    /// mudança: os avisos de leitura, zoom e giro podem chegar juntos e em
+    /// qualquer ordem, e um valor guardado no aviso pode já estar noutra
+    /// escala que a referência da porta.
+    private func syncWithTracker(in size: CGSize, turned180: Bool) {
+        let state = tracker.state
+        apply(placement.afterTrackerReading(
+            state, tracked: trackedLimbus(for: state, in: size, turned180: turned180)))
+    }
+
+    /// "Usar círculo": o cirurgião conferiu o círculo retido e é o limbo.
+    private func acceptHeldCircle() {
+        apply(placement.acceptingHeldCircle(trackedLimbus))
+    }
+
+    /// O recado da trava retida só vale enquanto ela está retida: sai junto
+    /// com o círculo tracejado, sem esperar o tempo do lembrete.
+    private func showHeldLockNote(_ isHolding: Bool) {
+        let note = StatusNote.warning(Self.heldLockNote)
+        notes = isHolding ? notes.reminding(note) : notes.withoutReminder(note)
+    }
+
+    /// O zoom digital amplia a imagem a partir do centro da tela, e o overlay
+    /// vai junto: continua sobre o olho e do tamanho dele, sem limite, para a
+    /// volta do zoom devolver o mesmo anel. O tamanho de referência da porta
+    /// vai na mesma conta, e o rastreio é avisado no mesmo passo, para a
+    /// estimativa dele e a referência nunca ficarem em escalas diferentes.
+    private func rescaleOverlay(fromZoom old: CGFloat, toZoom new: CGFloat) {
+        guard let step = placement.afterZoomChange(from: old, to: new, in: viewSize) else { return }
+        // Um gesto em curso media a partir da escala antiga: a mão refaz as
+        // bases sozinha no próximo aviso, a partir de onde o overlay está.
+        placement = step.placement
+        tracker.zoomChanged(byRatio: Double(step.ratio))
+    }
+
+    /// Olho do simulador desenhado como está na tela (mesmo giro, zoom e
+    /// deslocamento), para o rastreio e o Auto lerem o que o cirurgião vê.
+    private func simulatedLiveImage(size: CGSize) -> UIImage? {
+        SyntheticEyeView.renderImage(size: size, rotationDeg: simCyclotorsion,
+                                     zoom: camera.zoom, eyeOffset: simEyeOffset)
+    }
+
+    /// Quadro mais recente, reduzido, para o rastreio.
+    private func currentFrame() async -> GrayImage? {
+        guard camera.isSimulator else { return await camera.latestTrackingFrame() }
+        guard viewSize.width > 0, viewSize.height > 0 else { return nil }
+        let half = CGSize(width: viewSize.width / 2, height: viewSize.height / 2)
+        return simulatedLiveImage(size: half)?
+            .cgImage.flatMap { GrayImage(cgImage: $0, maxWidth: LimbusDetector.trackingWidth) }
+    }
+
     // MARK: gravação no caso (passo 4)
 
     /// Grava no caso o que o app fez nesta cirurgia. Lê o caso atual do
@@ -431,9 +639,9 @@ struct SurgeryView: View {
             gyroStabilized: gyroLocked,
             recordedAt: Date())
         store.upsert(current)
-        autoMessage = String(format: "Rotação %+.1f° gravada no caso · %@", totalRotation,
-                             acceptedAuto != nil ? "com Auto" : "sem Auto")
-        autoMessageIsWarning = false
+        notes = notes.settingResult(.result(String(
+            format: "Rotação %+.1f° gravada no caso · %@", totalRotation,
+            acceptedAuto != nil ? "com Auto" : "sem Auto")))
     }
 
     // MARK: registro automático (v2)
@@ -463,31 +671,25 @@ struct SurgeryView: View {
             center: CGPoint(x: ref.limbusCenterX * refW, y: ref.limbusCenterY * refH),
             radius: CGFloat(ref.limbusRadiusFraction * refW))
 
-        let liveCG: CGImage?
-        if camera.isSimulator {
-            liveCG = SyntheticEyeView.renderImage(size: viewSize,
-                                                  rotationDeg: simCyclotorsion)?.cgImage
-        } else {
-            liveCG = camera.latestFrameCGImage()
-        }
+        let liveCG = camera.isSimulator
+            ? simulatedLiveImage(size: viewSize)?.cgImage
+            : camera.latestFrameCGImage()
         guard let liveCG else {
-            autoMessage = "Câmera ainda sem imagem — aguarde e toque em Auto de novo"
-            autoMessageIsWarning = true
+            notes = notes.settingResult(.warning("Câmera ainda sem imagem — aguarde e toque em Auto de novo"))
             return
         }
 
         let imageSize = CGSize(width: liveCG.width, height: liveCG.height)
         let scale = min(viewSize.width / imageSize.width, viewSize.height / imageSize.height)
         let liveCircle = VesselRegistration.LimbusCircle(
-            center: viewToImage(regCenter, imageSize: imageSize),
-            radius: regRadius / scale)
+            center: viewToImage(placement.center, imageSize: imageSize),
+            radius: placement.radius / scale)
 
         let searchCenter = totalRotation
         let angleOffset: Double = flip180 ? 180 : 0
 
-
         autoBusy = true
-        autoMessage = nil
+        notes = notes.settingResult(nil)
         Task.detached(priority: .userInitiated) {
             let result = VesselRegistration.estimateRotation(
                 reference: refCG, referenceCircle: refCircle,
@@ -497,8 +699,7 @@ struct SurgeryView: View {
             await MainActor.run {
                 autoBusy = false
                 guard let result else {
-                    autoMessage = "Registro falhou: pouca textura no anel perilímbico — ajuste o círculo no limbo"
-                    autoMessageIsWarning = true
+                    notes = notes.settingResult(.warning("Registro falhou: pouca textura no anel perilímbico — ajuste o círculo no limbo"))
                     return
                 }
                 if result.outsideSearchWindow {
@@ -506,22 +707,21 @@ struct SurgeryView: View {
                     // pode até estar alto, então mostrá-lo aqui pareceria bug e
                     // convidaria a aplicar o limite da janela. A ação que
                     // recupera o caso é aproximar no dedo e repetir.
-                    autoMessage = "Rotação fora da janela de busca — gire o overlay para perto do eixo e toque em Auto de novo"
-                    autoMessageIsWarning = true
+                    notes = notes.settingResult(.warning("Rotação fora da janela de busca — gire o overlay para perto do eixo e toque em Auto de novo"))
                 } else if result.quality == .baixa {
-                    autoMessage = String(format: "Confiança baixa (r=%.2f) — mantenha o ajuste manual",
-                                         result.peakCorrelation)
-                    autoMessageIsWarning = true
+                    notes = notes.settingResult(.warning(String(
+                        format: "Confiança baixa (r=%.2f) — mantenha o ajuste manual",
+                        result.peakCorrelation)))
                 } else {
                     foldGyroIntoManual()
                     withAnimation(.easeInOut(duration: 0.4)) {
                         regRotation = MotionService.normalizeDeg(result.rotationDeg)
                     }
                     acceptedAuto = result
-                    autoMessage = String(format: "Registro automático: %+.1f° · confiança %@ (r=%.2f)",
-                                         result.rotationDeg, result.quality.displayName,
-                                         result.peakCorrelation)
-                    autoMessageIsWarning = false
+                    notes = notes.settingResult(.result(String(
+                        format: "Registro automático: %+.1f° · confiança %@ (r=%.2f)",
+                        result.rotationDeg, result.quality.displayName,
+                        result.peakCorrelation)))
                 }
             }
         }
@@ -529,37 +729,55 @@ struct SurgeryView: View {
 
     // MARK: gestos
 
-    private var combinedGesture: some Gesture {
-        let drag = DragGesture(minimumDistance: 2)
-            .onChanged { value in
-                if dragStart == nil { dragStart = regCenter }
-                guard let start = dragStart else { return }
-                regCenter = CGPoint(x: start.x + value.translation.width,
-                                    y: start.y + value.translation.height)
+    /// Um dedo arrasta, a pinça redimensiona, dois dedos giram. Com o olho
+    /// rastreado, mover e redimensionar ficam com o rastreio e só o giro
+    /// responde. Os avisos vêm da camada `HandGestureLayer`, que lê os dedos
+    /// com `HandTouches`; o que cada um faz com o overlay está em
+    /// `OverlayHandGestures`.
+    private func handle(_ event: HandGestureEvent) {
+        let trackerOwnsPlacement = trackingStatus.ownsPlacement
+        switch event {
+        case let .drag(translation):
+            let step = hand.dragging(placement, translation: translation,
+                                     trackerOwnsPlacement: trackerOwnsPlacement)
+            hand = step.hand
+            placement = step.placement
+        case let .dragEnded(translation):
+            let end = hand.afterDragEnded(translation: translation,
+                                          trackerOwnsPlacement: trackerOwnsPlacement)
+            hand = end.hand
+            if end.remindsTrackedPlacement {
+                notes = notes.reminding(.warning(Self.trackedPlacementHint))
             }
-            .onEnded { _ in dragStart = nil }
-
-        let magnify = MagnifyGesture()
-            .onChanged { value in
-                if scaleStart == nil { scaleStart = regRadius }
-                guard let start = scaleStart else { return }
-                regRadius = min(600, max(40, start * value.magnification))
-            }
-            .onEnded { _ in scaleStart = nil }
-
-        let rotate = RotateGesture()
-            .onChanged { value in
-                if rotationStart == nil {
-                    foldGyroIntoManual()
-                    rotationStart = regRotation
-                }
-                guard let start = rotationStart else { return }
-                // Gesto horário (positivo na tela) = rotação anatômica negativa.
-                regRotation = MotionService.normalizeDeg(start - value.rotation.degrees)
-            }
-            .onEnded { _ in rotationStart = nil }
-
-        return drag.simultaneously(with: magnify).simultaneously(with: rotate)
+        case let .pinch(magnification):
+            // A pinça mexe no tamanho verdadeiro, e ele passa a ser a
+            // referência com que o rastreio é comparado.
+            let step = hand.pinching(placement, magnification: magnification,
+                                     trackerOwnsPlacement: trackerOwnsPlacement)
+            hand = step.hand
+            placement = step.placement
+        case .pinchUndone:
+            let step = hand.undoingPinch(placement, trackerOwnsPlacement: trackerOwnsPlacement)
+            hand = step.hand
+            placement = step.placement
+        case .pinchEnded:
+            hand = hand.afterPinchEnded()
+        case let .twist(degrees):
+            // O giro à mão redefine a "verdade": a compensação do
+            // giroscópio entra nele antes de a mão começar a contar.
+            if !hand.isTwisting { foldGyroIntoManual() }
+            let step = hand.twisting(from: regRotation, gestureDeg: degrees)
+            hand = step.hand
+            regRotation = MotionService.normalizeDeg(step.rotationDeg)
+        case .twistUndone:
+            let step = hand.undoingTwist(from: regRotation)
+            hand = step.hand
+            regRotation = MotionService.normalizeDeg(step.rotationDeg)
+        case .twistEnded:
+            hand = hand.afterTwistEnded()
+        }
+        GestureDiary.shared.effect(event, radius: placement.radius, rotationDeg: regRotation,
+                                   trackerOwnsPlacement: trackerOwnsPlacement)
     }
 }
 

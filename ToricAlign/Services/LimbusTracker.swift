@@ -11,9 +11,13 @@ struct LimbusTrackState: Equatable {
     static let missesToDrop = 3
     /// Peso da medida nova na média (0,5 = metade nova, metade anterior).
     static let smoothing = 0.5
-    /// Mesmo alvo: centro a menos de meio raio e raio parecido.
+    /// Mesmo alvo: centro a menos de meio raio e raio parecido. A faixa do
+    /// raio deixa de fora a pupila mais dilatada (0,77 do limbo): se ela
+    /// contasse como o mesmo alvo, a média levaria o anel do limbo para a
+    /// pupila aos poucos. A tela de cirurgia usa a mesma faixa para decidir
+    /// se a trava pode levar o overlay (`TrackedPlacementGate`).
     static let sameTargetReachOfRadius = 0.5
-    static let sameTargetRadiusRatio = 0.75...(1 / 0.75)
+    static let sameTargetRadiusRatio = 0.8...1.25
     /// Movimento por quadro, em fração do raio, abaixo do qual o olho conta
     /// como parado (4 % de um limbo de ~6 mm ≈ 0,25 mm).
     static let steadyShareOfRadius = 0.04
@@ -56,6 +60,29 @@ struct LimbusTrackState: Equatable {
             coverage: detection.coverage)
         return next
     }
+
+    /// O mesmo estado depois de o zoom digital da câmera mudar. O zoom amplia
+    /// o quadro a partir do centro, então o que o rastreio guardava passa a
+    /// estar mais longe do centro e maior, na mesma proporção. Sem isto o
+    /// rastreio compararia a leitura nova com o tamanho antigo e tomaria a
+    /// pupila ampliada pelo mesmo alvo que o limbo de antes. A contagem de
+    /// acertos fica como está: mudar o zoom não solta a trava. Uma razão que
+    /// não é positiva não muda nada.
+    func rescaled(byZoomRatio ratio: Double) -> LimbusTrackState {
+        guard ratio > 0, let current = estimate else { return self }
+        var next = self
+        next.estimate = LimbusDetector.Estimate(
+            centerX: Self.frameCenter + (current.centerX - Self.frameCenter) * ratio,
+            centerY: Self.frameCenter + (current.centerY - Self.frameCenter) * ratio,
+            radiusFraction: current.radiusFraction * ratio,
+            aspect: current.aspect,
+            contrast: current.contrast,
+            coverage: current.coverage)
+        return next
+    }
+
+    /// Centro do quadro, nas frações 0–1 em que o detector mede.
+    private static let frameCenter = 0.5
 
     /// Quanto o limbo mudou entre duas medidas, em fração do raio: o maior
     /// entre o deslocamento do centro e a mudança do raio.
@@ -104,6 +131,7 @@ final class LimbusTracker: ObservableObject {
         var frameIndex = 0
         var lastSearchFailed = true
         while !Task.isCancelled {
+            let zoomChangesAtStart = zoomChanges
             var detection: LimbusDetector.Estimate?
             if let frame = await frames() {
                 let wholeFrame = lastSearchFailed || frameIndex % Self.wholeFrameEvery == 0
@@ -114,6 +142,17 @@ final class LimbusTracker: ObservableObject {
                 frameIndex += 1
             }
             if Task.isCancelled { break }
+            // O zoom mudou enquanto este quadro era lido: a medida está na
+            // escala antiga, e a estimativa já foi para a nova. Misturar as
+            // duas puxaria o anel de volta a cada leitura. A medida vai fora
+            // sem contar como falha, e o laço lê outro quadro. (Um quadro que
+            // a câmera capturou logo antes de aplicar o zoom ainda pode
+            // entrar na leitura seguinte; o erro é de um passo do controle e
+            // some na leitura depois dela.)
+            guard zoomChanges == zoomChangesAtStart else {
+                try? await Task.sleep(for: Self.pause)
+                continue
+            }
             // Quadro que não veio (câmera parada ou interrompida) conta como
             // falha de detecção. Sem isso o último anel ficaria travado, em
             // verde, sobre uma imagem congelada.
@@ -128,4 +167,16 @@ final class LimbusTracker: ObservableObject {
         let empty = LimbusTrackState()
         if state != empty { state = empty }
     }
+
+    /// O zoom digital da câmera mudou: o que estava travado continua
+    /// travado, agora no tamanho e na posição que tem no quadro ampliado.
+    func zoomChanged(byRatio ratio: Double) {
+        zoomChanges += 1
+        let next = state.rescaled(byZoomRatio: ratio)
+        if next != state { state = next }
+    }
+
+    /// Quantas vezes o zoom mudou. O laço compara o valor de antes e de
+    /// depois de ler um quadro para saber se a medida ainda vale.
+    private var zoomChanges = 0
 }

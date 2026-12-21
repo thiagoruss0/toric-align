@@ -6,8 +6,9 @@ import SwiftUI
 struct SyntheticEyeView: View {
     var rotationDeg: Double = 0
     var zoom: CGFloat = 1
-    /// Olho fora do centro do campo, em fração do lado menor da tela — para
-    /// testar o rastreio do limbo. O campo do microscópio não se move.
+    /// Olho fora do centro do campo, em fração do lado menor da tela com
+    /// zoom de 1× — para testar o rastreio do limbo. O campo do microscópio
+    /// não se move.
     var eyeOffset: CGSize = .zero
 
     var body: some View {
@@ -27,8 +28,12 @@ struct SyntheticEyeView: View {
                                                 width: fieldR * 2, height: fieldR * 2)),
                          with: .color(Color(red: 0.93, green: 0.86, blue: 0.84)))
 
-                ctx.translateBy(x: center.x + eyeOffset.width * shortSide,
-                                y: center.y + eyeOffset.height * shortSide)
+                // O zoom digital amplia tudo a partir do centro: o olho fora do
+                // centro fica mais longe dele na mesma proporção, como no
+                // aparelho. Sem isso a bancada mostraria o overlay saindo do
+                // olho a cada passo do zoom, o contrário do que acontece lá.
+                ctx.translateBy(x: center.x + eyeOffset.width * shortSide * zoom,
+                                y: center.y + eyeOffset.height * shortSide * zoom)
                 // Sinal negativo: rotationDeg positivo = anti-horário na tela,
                 // mesma convenção anatômica do overlay e do registro.
                 ctx.rotate(by: .degrees(-rotationDeg))
@@ -103,5 +108,16 @@ struct SyntheticEyeView: View {
         )
         renderer.scale = 1
         return renderer.uiImage
+    }
+}
+
+extension SyntheticEyeView {
+    /// Controle "Olho" do simulador: um número só move o olho na diagonal
+    /// (mais na horizontal que na vertical), para o rastreio ter o que seguir.
+    static let benchShiftRange = -0.15...0.15
+    private static let benchVerticalShare = 0.4
+
+    static func benchOffset(shift: Double) -> CGSize {
+        CGSize(width: shift, height: shift * benchVerticalShare)
     }
 }

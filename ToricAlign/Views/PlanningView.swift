@@ -13,6 +13,10 @@ struct PlanningView: View {
     @State private var targetAxis: Double = 90
     @State private var hasIncision = false
     @State private var incisionAxis: Double = 120
+    /// Largura do bisturi para desenhar a incisão em escala. Preferência deste
+    /// iPhone (vale para todos os casos), a mesma que a cirurgia usa.
+    @AppStorage(IncisionGeometry.widthPreferenceKey)
+    private var incisionWidthMM = IncisionGeometry.defaultWidthMM
     @State private var lensNote = ""
     @State private var notes = ""
     @State private var loaded = false
@@ -37,7 +41,8 @@ struct PlanningView: View {
                             AnnotatedReferenceView(
                                 image: image, reference: ref,
                                 targetAxisDeg: hasTarget ? targetAxis : nil,
-                                incisionAxisDeg: hasIncision ? incisionAxis : nil)
+                                incisionAxisDeg: hasIncision ? incisionAxis : nil,
+                                incisionWidthMM: incisionWidthMM)
                         } else {
                             ContentUnavailableView("Capture e marque a referência primeiro",
                                                    systemImage: "camera")
@@ -92,6 +97,13 @@ struct PlanningView: View {
                             .font(.title3.bold().monospacedDigit())
                             .frame(width: 60, alignment: .trailing)
                     }
+                    LabeledContent("Largura do bisturi (mm)") {
+                        IncisionWidthPicker(widthMM: $incisionWidthMM)
+                            .frame(width: 130)
+                    }
+                    Text("Vale para todos os casos deste iPhone. " + IncisionGeometry.scaleNote)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
 
@@ -151,7 +163,8 @@ struct PlanningView: View {
         updated.notes = notes
         store.upsert(updated)
 
-        let sheet = ReportSheetView(surgicalCase: updated, image: image, reference: ref)
+        let sheet = ReportSheetView(surgicalCase: updated, image: image, reference: ref,
+                                    incisionWidthMM: incisionWidthMM)
             .frame(width: 1400, height: 1000)
         let renderer = ImageRenderer(content: sheet)
         renderer.scale = 2
@@ -169,6 +182,8 @@ struct AnnotatedReferenceView: View {
     let reference: ReferenceData
     let targetAxisDeg: Double?
     let incisionAxisDeg: Double?
+    /// Largura do bisturi (mm) para a incisão sair em escala; nil = só a marca.
+    var incisionWidthMM: Double? = nil
 
     var body: some View {
         GeometryReader { geo in
@@ -193,7 +208,8 @@ struct AnnotatedReferenceView: View {
                     .position(center)
 
                 AxisLinesView(radius: radius, targetAxisDeg: targetAxisDeg,
-                              incisionAxisDeg: incisionAxisDeg, rhexisFraction: nil)
+                              incisionAxisDeg: incisionAxisDeg,
+                              incisionWidthMM: incisionWidthMM, rhexisFraction: nil)
                     .frame(width: radius * 3.2, height: radius * 3.2)
                     .position(center)
 
@@ -224,6 +240,8 @@ struct ReportSheetView: View {
     let surgicalCase: SurgicalCase
     let image: UIImage
     let reference: ReferenceData
+    /// Largura do bisturi (mm) escolhida no planejamento; nil = não informada.
+    var incisionWidthMM: Double? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -245,9 +263,9 @@ struct ReportSheetView: View {
                             .foregroundStyle(.green)
                     }
                     if let incision = surgicalCase.incisionAxisDeg {
-                        Text(String(format: "Incisão: %.0f°", incision))
-                            .font(.system(size: 20))
-                            .foregroundStyle(.orange)
+                        Text(IncisionGeometry.summary(axisDeg: incision, widthMM: incisionWidthMM))
+                            .font(.system(size: 20, weight: .semibold))
+                            .foregroundStyle(AxisLinesView.incisionColor)
                     }
                     if !surgicalCase.lensNote.isEmpty {
                         Text("LIO: \(surgicalCase.lensNote)")
@@ -260,7 +278,8 @@ struct ReportSheetView: View {
 
             AnnotatedReferenceView(image: image, reference: reference,
                                    targetAxisDeg: surgicalCase.targetAxisDeg,
-                                   incisionAxisDeg: surgicalCase.incisionAxisDeg)
+                                   incisionAxisDeg: surgicalCase.incisionAxisDeg,
+                                   incisionWidthMM: incisionWidthMM)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color.black)
 

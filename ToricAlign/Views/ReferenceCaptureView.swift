@@ -37,18 +37,13 @@ struct ReferenceCaptureView: View {
     /// no centro da foto, com o tamanho que a marcação sempre usou de partida.
     private static let defaultLimbusCenter = 0.5
     private static let defaultLimbusRadiusFraction = 0.2
-    /// Lado maior do quadro pedido à câmera para o rastreio (pixels).
-    private static let trackingFrameMaxDimension: CGFloat = 480
-    /// Idade máxima do quadro usado pelo rastreio (segundos). A câmera entrega
-    /// um a cada ~33 ms; meio segundo sem quadro novo é câmera parada.
-    private static let trackingFrameMaxAge: TimeInterval = 0.5
 
     private var surgicalCase: SurgicalCase? {
         store.cases.first { $0.id == caseID }
     }
 
     private var simEyeOffset: CGSize {
-        camera.isSimulator ? CGSize(width: simEyeShift, height: simEyeShift * 0.4) : .zero
+        camera.isSimulator ? SyntheticEyeView.benchOffset(shift: simEyeShift) : .zero
     }
 
     /// Ângulo (graus, CCW) que a imagem precisa girar para nivelar o horizonte.
@@ -90,6 +85,7 @@ struct ReferenceCaptureView: View {
             .onChange(of: geo.size) { _, newSize in viewSize = newSize }
         }
         .ignoresSafeArea()
+        .keepsScreenAwake()
         // Liga e desliga com a tela e com o botão "Rastrear": o SwiftUI
         // cancela a tarefa quando a tela sai ou quando o valor muda.
         .task(id: trackingEnabled) {
@@ -160,13 +156,10 @@ struct ReferenceCaptureView: View {
         let fixed = Guide(center: CGPoint(x: size.width / 2, y: size.height / 2),
                           radius: min(size.width, size.height) * 0.32,
                           color: .white)
-        guard trackingEnabled, tracker.state.isLocked,
-              let estimate = tracker.state.estimate else { return fixed }
-        let geometry = PreviewGeometry(viewSize: size, frameAspect: CGFloat(estimate.aspect),
-                                       flip180: flip180)
-        return Guide(center: geometry.viewPoint(normalizedX: estimate.centerX,
-                                                normalizedY: estimate.centerY),
-                     radius: geometry.viewLength(frameWidthFraction: estimate.radiusFraction),
+        guard trackingEnabled,
+              let limbus = tracker.state.limbusOnScreen(viewSize: size, flip180: flip180)
+        else { return fixed }
+        return Guide(center: limbus.center, radius: limbus.radius,
                      color: tracker.state.isSteady ? .green : .yellow)
     }
 
@@ -202,13 +195,7 @@ struct ReferenceCaptureView: View {
                                                 eyeOffset: simEyeOffset)?
                 .cgImage.flatMap { GrayImage(cgImage: $0, maxWidth: width) }
         }
-        let camera = camera
-        let maxDimension = Self.trackingFrameMaxDimension
-        let maxAge = Self.trackingFrameMaxAge
-        return await Task.detached(priority: .userInitiated) {
-            camera.latestFrameCGImage(maxDimension: maxDimension, maxAge: maxAge)
-                .flatMap { GrayImage(cgImage: $0, maxWidth: width) }
-        }.value
+        return await camera.latestTrackingFrame()
     }
 
     /// Camada de controles. A primeira linha é do seletor de olho (à direita,
@@ -397,7 +384,7 @@ struct ReferenceCaptureView: View {
             if camera.isSimulator {
                 HStack(spacing: 4) {
                     Text("Olho").font(.caption2)
-                    Slider(value: $simEyeShift, in: -0.15...0.15)
+                    Slider(value: $simEyeShift, in: SyntheticEyeView.benchShiftRange)
                         .frame(width: 70)
                 }
                 .padding(6)
