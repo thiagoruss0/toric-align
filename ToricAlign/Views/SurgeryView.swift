@@ -30,6 +30,11 @@ struct SurgeryView: View {
     // com o rastreio desligado) voltam a ser da mão do cirurgião. O giro é
     // sempre da mão ou do Auto: o rastreio não mede rotação.
     @StateObject private var tracker = LimbusTracker()
+    /// Acha o limbo pelos vasos da foto de referência do caso. Nil sem foto ou
+    /// se ela não tem vasos que sirvam: aí o rastreio vai só pela borda.
+    @State private var vesselLocator: LimbusVesselLocator?
+    /// Leituras seguidas em que os vasos não bateram com a foto.
+    @State private var unmatchedReadings = 0
     /// Lembrado entre usos, separado do rastreio da captura.
     @AppStorage("surgeryLimbusTracking") private var trackingEnabled = true
 
@@ -60,6 +65,8 @@ struct SurgeryView: View {
     // registro, e olho fora do centro para o rastreio ter o que seguir.
     @State private var simCyclotorsion: Double = 8
     @State private var simEyeShift: Double = 0
+    /// Na cirurgia o paciente está dilatado: é o caso que o rastreio tem de vencer.
+    @State private var simPupilShare = SyntheticEyeView.dilatedPupilShare
 
     // Registro automático (v2).
     @State private var viewSize: CGSize = .zero
@@ -80,15 +87,8 @@ struct SurgeryView: View {
     private static let ringColor = Color(red: 0.2, green: 0.95, blue: 1.0)
     /// Duração da transição do overlay entre duas leituras do rastreio.
     private static let trackingStepSeconds = 0.1
-    private static let trackedPlacementHint =
-        "Rastreio ligado: a posição segue o olho. Desligue Rastrear para mover à mão."
-    private static let heldLockNote =
-        "O rastreio achou um círculo de outro tamanho (tracejado laranja). Se for o limbo, toque em Usar círculo."
-    private static let oversizedOverlayNote =
-        "Zoom alto: o limbo não cabe na tela e o anel aparece menor que ele. Diminua o zoom para conferir tamanho e incisão."
-    private static let turnedImageNote = "Imagem girada 180°: confira de novo a rotação."
-    private static let turnedImageWithIncisionNote =
-        "Imagem girada 180°: confira de novo a rotação e o lado da incisão."
+    /// Quantas leituras sem os vasos baterem até o app dizer o que fazer (~4 s).
+    private static let unmatchedReadingsToWarn = 10
 
     private var referenceImage: UIImage? {
         guard let surgicalCase else { return nil }
@@ -135,13 +135,14 @@ struct SurgeryView: View {
             ZStack {
                 CameraPreviewView(camera: camera, flip180: flip180,
                                   simulatedCyclotorsionDeg: simCyclotorsion,
-                                  simulatedEyeOffset: simEyeOffset)
+                                  simulatedEyeOffset: simEyeOffset,
+                                  simulatedPupilShare: simPupilShare)
 
                 overlayStack
 
                 // Os gestos da mão têm uma camada só deles, embaixo dos
                 // controles: nenhum toque num controle passa por ela.
-                HandGestureLayer { handle($0) }
+                HandGestureLayer(trackerOwnsSize: trackingStatus.ownsPlacement) { handle($0) }
 
                 VStack {
                     topBar
@@ -149,7 +150,7 @@ struct SurgeryView: View {
                     // deles, como em qualquer área livre da tela.
                     Group {
                         if placement.isLargerThanDrawn {
-                            StatusNoteCapsule(note: .warning(Self.oversizedOverlayNote))
+                            StatusNoteCapsule(note: .warning(SurgeryNoteText.oversizedOverlayNote))
                         }
                         if let note = notes.shown {
                             StatusNoteCapsule(note: note)
@@ -195,7 +196,12 @@ struct SurgeryView: View {
                 tracker.reset()
                 return
             }
-            await tracker.run { await currentFrame() }
+            await prepareVesselLocator()
+            unmatchedReadings = 0
+            await tracker.run(frames: { await currentFrame() }, reader: {
+                let reader = frameReader
+                return { reader.read($0, after: $1, wholeFrame: $2) }
+            }, onReading: { handleReading($0, $1, tookMs: $2) })
         }
         .task(id: notes.reminderTurn) {
             // Conta o tempo do lembrete à vista. Cada lembrete novo, ou o
@@ -218,7 +224,7 @@ struct SurgeryView: View {
             // da incisão deixam de valer. Com o rastreio o anel volta sozinho
             // para cima do olho, então nada mais na tela denuncia isso.
             notes = notes.reminding(.warning(surgicalCase?.incisionAxisDeg == nil
-                ? Self.turnedImageNote : Self.turnedImageWithIncisionNote))
+                ? SurgeryNoteText.turnedImageNote : SurgeryNoteText.turnedImageWithIncisionNote))
         }
     }
 
@@ -407,7 +413,8 @@ struct SurgeryView: View {
             registrationRow
             visualRow
             if camera.isSimulator {
-                SimulatorBenchRow(cyclotorsionDeg: $simCyclotorsion, eyeShift: $simEyeShift)
+                SimulatorBenchRow(cyclotorsionDeg: $simCyclotorsion, eyeShift: $simEyeShift,
+                                  pupilShare: $simPupilShare)
             }
         }
     }
@@ -426,7 +433,8 @@ struct SurgeryView: View {
                 .controlChip()
             }
 
-            LimbusTrackingToggle(isOn: $trackingEnabled, status: trackingStatus)
+            LimbusTrackingToggle(isOn: $trackingEnabled, status: trackingStatus,
+                                 matchesVessels: vesselLocator != nil)
             if trackingStatus == .held {
                 AcceptHeldCircleButton { acceptHeldCircle() }
             }
@@ -589,7 +597,7 @@ struct SurgeryView: View {
     /// O recado da trava retida só vale enquanto ela está retida: sai junto
     /// com o círculo tracejado, sem esperar o tempo do lembrete.
     private func showHeldLockNote(_ isHolding: Bool) {
-        let note = StatusNote.warning(Self.heldLockNote)
+        let note = StatusNote.warning(SurgeryNoteText.heldLockNote)
         notes = isHolding ? notes.reminding(note) : notes.withoutReminder(note)
     }
 
@@ -610,16 +618,49 @@ struct SurgeryView: View {
     /// deslocamento), para o rastreio e o Auto lerem o que o cirurgião vê.
     private func simulatedLiveImage(size: CGSize) -> UIImage? {
         SyntheticEyeView.renderImage(size: size, rotationDeg: simCyclotorsion,
-                                     zoom: camera.zoom, eyeOffset: simEyeOffset)
+                                     zoom: camera.zoom, eyeOffset: simEyeOffset,
+                                     pupilShare: simPupilShare)
+    }
+
+    /// O que a leitura do próximo quadro precisa saber da tela.
+    private var frameReader: SurgeryFrameReader {
+        SurgeryFrameReader(locator: vesselLocator, placement: placement,
+                           rotationDeg: totalRotation, viewSize: viewSize, flip180: flip180)
+    }
+
+    /// Lê os vasos da foto uma vez, fora da fila principal: a foto é grande.
+    private func prepareVesselLocator() async {
+        guard vesselLocator == nil, let reference = surgicalCase?.reference,
+              let photo = referenceImage?.cgImage else { return }
+        vesselLocator = await Task.detached(priority: .userInitiated) {
+            LimbusVesselLocator(photo: photo, reference: reference)
+        }.value
+    }
+
+    /// Cada leitura do rastreio, já no estado dele: leva o anel se for o caso,
+    /// diz o que fazer se os vasos não estão batendo e anota no diário.
+    private func handleReading(_ frame: TrackingFrame, _ reading: LimbusReading, tookMs: Int) {
+        let ring = frameReader.ring(in: frame)
+        syncWithTracker(in: viewSize, turned180: flip180)
+        TrackingDiary.shared.reading(reading, ring: ring, isFollowed: placement.followsLock,
+                                     tookMs: tookMs)
+        guard vesselLocator != nil else { return }
+        unmatchedReadings = reading.estimate == nil ? unmatchedReadings + 1 : 0
+        if unmatchedReadings == Self.unmatchedReadingsToWarn {
+            notes = notes.reminding(.warning(SurgeryNoteText.unmatchedVesselsNote))
+        }
     }
 
     /// Quadro mais recente, reduzido, para o rastreio.
-    private func currentFrame() async -> GrayImage? {
-        guard camera.isSimulator else { return await camera.latestTrackingFrame() }
+    private func currentFrame() async -> TrackingFrame? {
+        let readsVessels = vesselLocator != nil
+        guard camera.isSimulator else {
+            return await camera.latestTrackingFrame(readsVessels: readsVessels)
+        }
         guard viewSize.width > 0, viewSize.height > 0 else { return nil }
         let half = CGSize(width: viewSize.width / 2, height: viewSize.height / 2)
         return simulatedLiveImage(size: half)?
-            .cgImage.flatMap { GrayImage(cgImage: $0, maxWidth: LimbusDetector.trackingWidth) }
+            .cgImage.flatMap { TrackingFrame(cgImage: $0, readsVessels: readsVessels) }
     }
 
     // MARK: gravação no caso (passo 4)
@@ -747,7 +788,7 @@ struct SurgeryView: View {
                                           trackerOwnsPlacement: trackerOwnsPlacement)
             hand = end.hand
             if end.remindsTrackedPlacement {
-                notes = notes.reminding(.warning(Self.trackedPlacementHint))
+                notes = notes.reminding(.warning(SurgeryNoteText.trackedPlacementHint))
             }
         case let .pinch(magnification):
             // A pinça mexe no tamanho verdadeiro, e ele passa a ser a

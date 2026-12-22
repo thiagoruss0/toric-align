@@ -77,6 +77,9 @@ enum LimbusDetector {
         var contrast: Double
         /// Fração dos ângulos laterais em que o degrau aparece (0–1).
         var coverage: Double
+        /// Quanto os vasos em volta deste círculo bateram com os da foto de
+        /// referência. Nil quando só a borda o apontou (`LimbusVesselLocator`).
+        var vesselMatch: VesselMatch?
     }
 
     /// Largura de trabalho do vídeo ao vivo e da foto (refino).
@@ -93,7 +96,7 @@ enum LimbusDetector {
     /// Região onde o centro é procurado quando não há pista (fração do quadro).
     private static let centerRegion = 0.2...0.8
     /// Com pista do quadro anterior: quanto o centro e o raio podem ter mudado.
-    private static let nearReachOfWidth = 0.08
+    static let nearReachOfWidth = 0.08
     private static let nearRadiusRatio = 0.8...1.2
     /// Candidatos da busca grossa que seguem para o refino.
     private static let candidatesWithoutHint = 6
@@ -107,15 +110,23 @@ enum LimbusDetector {
 
     /// Procura o limbo. Com `hint` (a estimativa do quadro anterior) a busca
     /// fica restrita à vizinhança dela — mais rápida e mais estável; sem pista,
-    /// varre o quadro.
-    static func detect(in image: GrayImage, near hint: Estimate? = nil) -> Estimate? {
+    /// varre o quadro. Com `accepted`, só valem raios nessa faixa (fração da
+    /// largura): quem já sabe o tamanho do limbo deixa a pupila de fora.
+    /// `nearReach` é o quanto o centro pode estar longe da pista.
+    static func detect(in image: GrayImage, near hint: Estimate? = nil,
+                       radii accepted: ClosedRange<Double>? = nil,
+                       reach nearReach: Double = nearReachOfWidth) -> Estimate? {
         let width = Double(image.width)
         let height = Double(image.height)
         let shortSide = min(width, height)
         guard shortSide >= 32 else { return nil }
 
-        let limits = Int((radiusOfShortSide.lowerBound * shortSide).rounded(.up))
+        let possible = Int((radiusOfShortSide.lowerBound * shortSide).rounded(.up))
             ... Int((radiusOfShortSide.upperBound * shortSide).rounded(.down))
+        let wantedSizes = accepted.map {
+            Int(($0.lowerBound * width).rounded(.down))...Int(($0.upperBound * width).rounded(.up))
+        }
+        guard let limits = wantedSizes.map({ clamped($0, to: possible) }) ?? possible else { return nil }
         let step: Double
         let xs: StrideThrough<Double>
         let ys: StrideThrough<Double>
@@ -128,7 +139,7 @@ enum LimbusDetector {
             let wanted = Int((radius * nearRadiusRatio.lowerBound).rounded(.down))
                 ... Int((radius * nearRadiusRatio.upperBound).rounded(.up))
             guard let near = clamped(wanted, to: limits) else { return nil }
-            let reach = nearReachOfWidth * width
+            let reach = nearReach * width
             xs = stride(from: hint.centerX * width - reach, through: hint.centerX * width + reach, by: step)
             ys = stride(from: hint.centerY * height - reach, through: hint.centerY * height + reach, by: step)
             radii = near
@@ -143,12 +154,15 @@ enum LimbusDetector {
             keep = candidatesWithoutHint
         }
 
-        let scanner = RingScanner(image: image)
+        let sizes = accepted.map { ($0.lowerBound * width)...($0.upperBound * width) }
+        let scanner = RingScanner(image: image, sizes: sizes)
         let rings = scanner.candidates(xs: xs, ys: ys, radii: radii, keeping: keep)
             .map { scanner.measured(scanner.fitted(scanner.refined($0, reach: Int(step), limits: limits))) }
             .filter { $0.contrast >= minContrast && $0.coverage >= minCoverage }
+            .filter { sizes?.contains($0.circle.radius) ?? true }
         guard let best = rings.max(by: { $0.contrast < $1.contrast }) else { return nil }
-        let chosen = outerRing(of: best, among: rings) ?? best
+        // Com o tamanho conhecido não há pupila entre os candidatos.
+        let chosen = accepted == nil ? outerRing(of: best, among: rings) ?? best : best
 
         return Estimate(centerX: chosen.circle.x / width, centerY: chosen.circle.y / height,
                         radiusFraction: chosen.circle.radius / width, aspect: width / height,
@@ -241,12 +255,20 @@ private struct RingScanner {
     private static let minEdgePointsPerSide = 4
 
     let image: GrayImage
+    /// Raios que interessam (pixels). Nil = todos. A pupila dilatada pode estar
+    /// a poucos pixels do limbo, e o ajuste por pontos não pode ir até ela.
+    let sizes: ClosedRange<Double>?
     private let directions: [Direction]
+    private let rightDirections: [Direction]
+    private let leftDirections: [Direction]
     private let fitDirections: [Direction]
 
-    init(image: GrayImage) {
+    init(image: GrayImage, sizes: ClosedRange<Double>? = nil) {
         self.image = image
+        self.sizes = sizes
         directions = Self.lateralDirections(perArc: Self.searchSamplesPerArc)
+        rightDirections = directions.filter { $0.x > 0 }
+        leftDirections = directions.filter { $0.x < 0 }
         fitDirections = Self.lateralDirections(perArc: Self.fitSamplesPerArc)
     }
 
@@ -280,9 +302,10 @@ private struct RingScanner {
         return (top * (1 - ty) + bottom * ty) / 255
     }
 
-    /// Brilho médio nos arcos laterais para cada raio (1 px de passo). NaN onde
+    /// Brilho médio nos arcos dados para cada raio (1 px de passo). NaN onde
     /// amostras demais caem fora da imagem.
-    private func profile(x: Double, y: Double, radii: ClosedRange<Int>) -> [Double] {
+    private func profile(x: Double, y: Double, radii: ClosedRange<Int>,
+                         along directions: [Direction]) -> [Double] {
         var result = [Double](repeating: .nan, count: radii.count)
         let needed = Int((Double(directions.count) * Self.minValidShare).rounded(.up))
         image.pixels.withUnsafeBufferPointer { buffer in
@@ -303,13 +326,35 @@ private struct RingScanner {
         return result
     }
 
+    /// Degrau médio dos arcos laterais para cada raio de `radii`, num centro
+    /// fixo; −∞ onde a medida não cabe na imagem.
+    ///
+    /// Com o tamanho limitado, os dois lados são medidos separados e a diferença
+    /// de claridade logo POR DENTRO deles é descontada. No limbo a íris tem a
+    /// mesma claridade nos dois lados. Um círculo torto, que toca a borda da
+    /// pupila dilatada de um lado e o limbo do outro, soma mais degrau que o
+    /// próprio limbo, mas tem pupila preta num lado e íris no outro.
+    private func steps(x: Double, y: Double, radii: ClosedRange<Int>, band: Band) -> [Double] {
+        guard sizes != nil else {
+            return rises(x: x, y: y, radii: radii, band: band, along: directions).map(\.step)
+        }
+        let right = rises(x: x, y: y, radii: radii, band: band, along: rightDirections)
+        let left = rises(x: x, y: y, radii: radii, band: band, along: leftDirections)
+        return zip(right, left).map { right, left in
+            guard right.step.isFinite, left.step.isFinite else { return -.infinity }
+            return (right.step + left.step) / 2 - abs(right.inside - left.inside)
+        }
+    }
+
     /// Degrau (faixa de fora − faixa de dentro) para cada raio de `radii`, num
     /// centro fixo; −∞ onde a medida não cabe na imagem. Num degrau de brilho
     /// essa diferença tem pico único na borda e vale a altura do degrau.
-    private func steps(x: Double, y: Double, radii: ClosedRange<Int>, band: Band) -> [Double] {
+    /// `inside` é a claridade média da faixa de dentro.
+    private func rises(x: Double, y: Double, radii: ClosedRange<Int>, band: Band,
+                       along directions: [Direction]) -> [(step: Double, inside: Double)] {
         let widest = band.width(for: radii.upperBound)
         let first = max(1, radii.lowerBound - widest)
-        let ring = profile(x: x, y: y, radii: first...(radii.upperBound + widest))
+        let ring = profile(x: x, y: y, radii: first...(radii.upperBound + widest), along: directions)
 
         // Somas acumuladas: a média de qualquer faixa sai em tempo constante.
         var sums = [Double](repeating: 0, count: ring.count + 1)
@@ -320,7 +365,7 @@ private struct RingScanner {
             gaps[index + 1] = gaps[index] + (missing ? 1 : 0)
         }
 
-        var result = [Double](repeating: -.infinity, count: radii.count)
+        var result = [(step: Double, inside: Double)](repeating: (-.infinity, 0), count: radii.count)
         for (slot, radius) in radii.enumerated() {
             let width = band.width(for: radius)
             let inner = radius - width - first
@@ -329,7 +374,7 @@ private struct RingScanner {
             guard inner >= 0, outer < ring.count, gaps[outer + 1] - gaps[inner] == 0 else { continue }
             let inside = sums[edge] - sums[inner]
             let outside = sums[outer + 1] - sums[edge + 1]
-            result[slot] = (outside - inside) / Double(width)
+            result[slot] = ((outside - inside) / Double(width), inside / Double(width))
         }
         return result
     }
@@ -343,7 +388,7 @@ private struct RingScanner {
         var found: [Circle] = []
         var taken: [ClosedRange<Int>] = []
         while found.count < Self.peaksPerCenter {
-            let open = scores.indices.filter { slot in !taken.contains { $0.contains(slot) } }
+            let open = edges(in: scores).filter { slot in !taken.contains { $0.contains(slot) } }
             guard let peak = open.max(by: { scores[$0] < scores[$1] }),
                   scores[peak] >= Self.candidateFloor else { break }
             let radius = radii.lowerBound + peak
@@ -392,7 +437,7 @@ private struct RingScanner {
                 let x = coarse.x + Double(dx)
                 let y = coarse.y + Double(dy)
                 let scores = steps(x: x, y: y, radii: radii, band: .fine)
-                guard let peak = scores.indices.max(by: { scores[$0] < scores[$1] }),
+                guard let peak = edges(in: scores).max(by: { scores[$0] < scores[$1] }),
                       scores[peak] > (best?.score ?? -.infinity) else { continue }
                 best = Circle(x: x, y: y, radius: Double(radii.lowerBound + peak), score: scores[peak])
             }
@@ -462,7 +507,10 @@ private struct RingScanner {
             let outside = sums[at + band + 1] - sums[at + 1]
             return (outside - inside) / Double(band)
         }
-        guard let peak = rises.indices.max(by: { rises[$0] < rises[$1] }) else { return nil }
+        let allowed = edges(in: rises).filter { offset in
+            sizes?.contains(circle.radius + Double(offset - window)) ?? true
+        }
+        guard let peak = allowed.max(by: { rises[$0] < rises[$1] }) else { return nil }
         var position = Double(peak - window)
         if peak > 0, peak < rises.count - 1 {
             position += Self.parabolicOffset(rises[peak - 1], rises[peak], rises[peak + 1])
@@ -543,6 +591,17 @@ private struct RingScanner {
     }
 
     // MARK: utilidades
+
+    /// Onde pode haver uma borda numa lista de degraus. Procurando em todos os
+    /// tamanhos, em qualquer ponto. Com o tamanho limitado, só num pico de
+    /// verdade: perto do limite, a encosta da borda da pupila sobe até o último
+    /// raio permitido, e o maior valor ali não é borda nenhuma.
+    private func edges(in steps: [Double]) -> [Int] {
+        guard sizes != nil else { return Array(steps.indices) }
+        return steps.indices.dropFirst().dropLast().filter {
+            steps[$0] >= steps[$0 - 1] && steps[$0] >= steps[$0 + 1]
+        }
+    }
 
     /// Deslocamento do pico (−0,5…0,5) pela parábola que passa por três
     /// valores vizinhos; 0 se eles não formam um pico.

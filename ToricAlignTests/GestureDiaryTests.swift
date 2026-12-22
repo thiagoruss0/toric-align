@@ -31,7 +31,7 @@ final class GestureDiaryTests: XCTestCase {
         XCTAssertEqual(lines.count, 3)
         XCTAssertTrue(lines[0].hasPrefix("# abertura "), lines[0])
         XCTAssertEqual(lines[1], GestureDiaryLine.header)
-        XCTAssertTrue(lines[2].hasSuffix(";dedos;2;50.00;53.13;0;;;;;"), lines[2])
+        XCTAssertTrue(lines[2].hasSuffix(";dedos;2;50.00;53.13;0;;;;;;;"), lines[2])
     }
 
     func testLinesAreKeptInTheOrderTheyHappened() throws {

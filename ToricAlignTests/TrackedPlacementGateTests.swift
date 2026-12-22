@@ -26,6 +26,13 @@ final class TrackedPlacementGateTests: XCTestCase {
             .updated(with: estimate(radius: radius, x: x))
     }
 
+    /// Trava que os vasos da foto de referência confirmaram.
+    private func confirmed(radius: Double) -> LimbusTrackState {
+        var reading = estimate(radius: radius)
+        reading.vesselMatch = .init(correlation: 0.9, rotationDeg: 3)
+        return LimbusTrackState().updated(with: reading).updated(with: reading)
+    }
+
     private func lost(_ state: LimbusTrackState) -> LimbusTrackState {
         state.updated(with: nil).updated(with: nil).updated(with: nil)
     }
@@ -38,10 +45,11 @@ final class TrackedPlacementGateTests: XCTestCase {
                      tracked: state.limbusOnScreen(viewSize: viewSize, flip180: false))
     }
 
-    /// Porta que já seguiu o limbo uma vez: a referência é 160 pt.
+    /// Porta que já segue o limbo: o cirurgião pôs o anel em 160 pt.
     private func gateFollowingTheLimbus() -> (gate: TrackedPlacementGate, state: LimbusTrackState) {
         let onLimbus = locked(radius: limbusRadius)
-        let gate = step(TrackedPlacementGate(), to: onLimbus)
+        let sizedByHand = TrackedPlacementGate().afterManualResize(to: limbusRadiusOnScreen)
+        let gate = step(sizedByHand, to: onLimbus)
         return (gate, onLimbus)
     }
 
@@ -58,14 +66,44 @@ final class TrackedPlacementGateTests: XCTestCase {
         XCTAssertFalse(gate.isHolding)
     }
 
-    /// Ao abrir a tela o overlay tem um tamanho qualquer: a primeira trava
-    /// entra direto, seja qual for o tamanho dela.
-    func testTheFirstLockTakesTheOverlayWhateverItsSize() {
+    /// Ao abrir a tela o anel tem um tamanho qualquer, e o app não tem com que
+    /// comparar a primeira trava: com a pupila dilatada, ela pode ser a pupila.
+    /// Fica retida até o cirurgião dizer que é o limbo.
+    func testTheFirstLockWaitsForTheSurgeonWhateverItsSize() throws {
         for share in [0.4, 1.0, 2.0] {
-            let gate = step(TrackedPlacementGate(), to: locked(radius: limbusRadius * share))
-            XCTAssertTrue(gate.followsLock, "tamanho \(share)")
-            XCTAssertFalse(gate.isHolding, "tamanho \(share)")
+            let state = locked(radius: limbusRadius * share)
+            let gate = step(TrackedPlacementGate(), to: state)
+            XCTAssertFalse(gate.followsLock, "tamanho \(share)")
+            XCTAssertTrue(gate.isHolding, "tamanho \(share)")
+
+            let circle = try XCTUnwrap(state.limbusOnScreen(viewSize: viewSize, flip180: false))
+            let accepted = gate.acceptingHeldLock(ofRadius: circle.radius)
+            XCTAssertTrue(step(accepted, to: state).followsLock, "aceito, segue (\(share))")
         }
+    }
+
+    /// Trava confirmada pelos vasos da foto é o limbo, tenha o tamanho que
+    /// tiver: leva o anel na hora, mesmo sem tamanho de referência ou depois de
+    /// um degrau de aumento do microscópio.
+    func testALockConfirmedByTheVesselsIsFollowedWhateverItsSize() {
+        for start in [TrackedPlacementGate(), gateAfterLosingTheLimbus()] {
+            for share in [0.6, 1.0, 1.6] {
+                let gate = step(start, to: confirmed(radius: limbusRadius * share))
+                XCTAssertTrue(gate.followsLock, "tamanho \(share)")
+                XCTAssertFalse(gate.isHolding, "tamanho \(share)")
+            }
+        }
+    }
+
+    /// O tamanho confirmado pelos vasos passa a ser a referência: sem a
+    /// confirmação, a pupila que aparecer depois é estranha.
+    func testTheConfirmedSizeBecomesTheReference() {
+        let onLimbus = confirmed(radius: limbusRadius)
+        let following = step(TrackedPlacementGate(), to: onLimbus)
+        XCTAssertEqual(following.knownRadius ?? 0, limbusRadiusOnScreen, accuracy: 1e-6)
+        let afterLoss = step(following, to: lost(onLimbus))
+        XCTAssertTrue(step(afterLoss, to: locked(radius: limbusRadius * 0.7)).isHolding)
+        XCTAssertTrue(step(afterLoss, to: locked(radius: limbusRadius)).followsLock)
     }
 
     /// Olho perdido (piscada longa) e achado de novo com quase o mesmo

@@ -57,7 +57,8 @@ struct LimbusTrackState: Equatable {
                 + (detection.radiusFraction - current.radiusFraction) * weight,
             aspect: detection.aspect,
             contrast: detection.contrast,
-            coverage: detection.coverage)
+            coverage: detection.coverage,
+            vesselMatch: detection.vesselMatch)
         return next
     }
 
@@ -77,7 +78,8 @@ struct LimbusTrackState: Equatable {
             radiusFraction: current.radiusFraction * ratio,
             aspect: current.aspect,
             contrast: current.contrast,
-            coverage: current.coverage)
+            coverage: current.coverage,
+            vesselMatch: current.vesselMatch)
         return next
     }
 
@@ -121,10 +123,31 @@ final class LimbusTracker: ObservableObject {
     /// cara, e repeti-la sem folga só esquentaria o aparelho.
     private static let searchPause: Duration = .milliseconds(400)
 
+    /// O que a tela faz com um quadro: a leitura, a partir da estimativa que o
+    /// rastreio guarda. O terceiro valor pede a busca no quadro inteiro.
+    typealias Read<Frame> = @Sendable (Frame, LimbusDetector.Estimate?, Bool) -> LimbusReading
+
+    /// Rastreio só pela borda, com o que o detector achar melhor.
+    func run(frames: @escaping @MainActor () async -> GrayImage?) async {
+        await run(frames: frames, reader: {
+            { frame, previous, wholeFrame in
+                LimbusReading(estimate: LimbusDetector.detect(in: frame, near: wholeFrame ? nil : previous),
+                              correlation: nil)
+            }
+        })
+    }
+
     /// Laço do rastreio; termina quando a tarefa que o chamou é cancelada
     /// (a tela saiu ou o rastreio foi desligado). `frames` entrega o quadro
     /// mais recente, ou nil se a câmera não tem imagem nova para mostrar.
-    func run(frames: @escaping @MainActor () async -> GrayImage?) async {
+    ///
+    /// `reader` é pedido de novo a cada quadro, na fila principal, para a
+    /// leitura saber onde o anel está agora; ela mesma roda fora dessa fila.
+    /// `onReading` recebe cada quadro lido, a leitura (já contada no estado) e
+    /// quanto ela demorou, em ms.
+    func run<Frame: Sendable>(frames: @escaping @MainActor () async -> Frame?,
+                              reader: @escaping @MainActor () -> Read<Frame>,
+                              onReading: (@MainActor (Frame, LimbusReading, Int) -> Void)? = nil) async {
         // Cada execução começa do zero: o que estava travado antes de a tela
         // sair não descreve o que a câmera vê agora.
         reset()
@@ -132,13 +155,18 @@ final class LimbusTracker: ObservableObject {
         var lastSearchFailed = true
         while !Task.isCancelled {
             let zoomChangesAtStart = zoomChanges
-            var detection: LimbusDetector.Estimate?
+            var readFrame: (frame: Frame, reading: LimbusReading)?
+            var elapsedMs = 0
             if let frame = await frames() {
                 let wholeFrame = lastSearchFailed || frameIndex % Self.wholeFrameEvery == 0
-                let hint = wholeFrame ? nil : state.estimate
-                detection = await Task.detached(priority: .userInitiated) {
-                    LimbusDetector.detect(in: frame, near: hint)
+                let read = reader()
+                let previous = state.estimate
+                let startedAt = ProcessInfo.processInfo.systemUptime
+                let reading = await Task.detached(priority: .userInitiated) {
+                    read(frame, previous, wholeFrame)
                 }.value
+                elapsedMs = Int(((ProcessInfo.processInfo.systemUptime - startedAt) * 1000).rounded())
+                readFrame = (frame, reading)
                 frameIndex += 1
             }
             if Task.isCancelled { break }
@@ -156,9 +184,10 @@ final class LimbusTracker: ObservableObject {
             // Quadro que não veio (câmera parada ou interrompida) conta como
             // falha de detecção. Sem isso o último anel ficaria travado, em
             // verde, sobre uma imagem congelada.
-            let next = state.updated(with: detection)
+            let next = state.updated(with: readFrame?.reading.estimate)
             if next != state { state = next }
-            lastSearchFailed = detection == nil
+            if let readFrame { onReading?(readFrame.frame, readFrame.reading, elapsedMs) }
+            lastSearchFailed = readFrame?.reading.estimate == nil
             try? await Task.sleep(for: lastSearchFailed ? Self.searchPause : Self.pause)
         }
     }

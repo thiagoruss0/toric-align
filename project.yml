@@ -22,6 +22,12 @@ targets:
         SWIFT_VERSION: "5.9"
         TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_KEY_UIStatusBarHidden: YES
+      configs:
+        Debug:
+          # O rastreio faz conta pesada em cada quadro. Sem otimização, uma busca
+          # pelos vasos leva segundos, e o pacote de desenvolvimento é o que vai
+          # para o iPhone. Continua com DEBUG ligado (diários e testes).
+          SWIFT_OPTIMIZATION_LEVEL: "-O"
     info:
       path: ToricAlign/Info.plist
       properties:

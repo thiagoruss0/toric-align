@@ -6,9 +6,15 @@ import CoreGraphics
 /// O detector acha o melhor círculo do quadro. Quando o limbo sai do quadro
 /// (zoom alto, olho virado), o melhor círculo que sobra pode ser a PUPILA, e
 /// o overlay inteiro encolheria para ela, com a incisão desenhada no lugar
-/// errado. Por isso a porta guarda o TAMANHO DE REFERÊNCIA: o último raio em
-/// que alguém de confiança pôs o overlay (a primeira trava, a pinça do
-/// cirurgião, o "Usar círculo"). O rastreio só leva o overlay enquanto o
+/// errado. O mesmo acontece com a pupila dilatada, que tem a borda mais nítida
+/// que a do limbo. Por isso a porta só abre de dois jeitos:
+/// - os VASOS em volta do círculo são os da foto de referência
+///   (`LimbusVesselLocator`). É o limbo, e ele leva o overlay;
+/// - sem essa confirmação, o círculo tem o TAMANHO DE REFERÊNCIA: o último raio em
+///   que alguém de confiança pôs o overlay (um limbo confirmado, a pinça do
+///   cirurgião, o "Usar círculo"). Antes disso a trava fica retida.
+///
+/// Na segunda forma o rastreio só leva o overlay enquanto o
 /// círculo travado tem tamanho parecido com essa referência, e isso é
 /// conferido a CADA leitura, não só quando a trava é nova: assim o overlay
 /// não muda de tamanho mais do que a faixa permite sem um toque do cirurgião,
@@ -25,8 +31,8 @@ import CoreGraphics
 /// 180°, e um "estado anterior" vindo de fora poderia não ser o que a porta
 /// conferiu por último.
 ///
-/// Limites conhecidos: a regra olha só o tamanho (um círculo errado de
-/// tamanho parecido passa), e a primeira trava da tela entra sem conferência.
+/// Limite conhecido: sem foto, a regra olha só o tamanho, e um círculo errado
+/// de tamanho parecido passa.
 /// Valor imutável: cada leitura do rastreio produz uma porta nova.
 struct TrackedPlacementGate: Equatable {
     /// Tamanho do círculo travado ÷ tamanho de referência que ainda conta
@@ -41,13 +47,13 @@ struct TrackedPlacementGate: Equatable {
         case none
         /// A trava atual leva o overlay.
         case follow
-        /// A trava atual tem outro tamanho: espera o cirurgião.
+        /// A trava atual tem outro tamanho, ou é a primeira: espera o cirurgião.
         case hold
     }
 
     private var decision = Decision.none
-    /// Raio de referência, em pontos da tela. Nil até a primeira trava ou a
-    /// primeira pinça: antes disso o tamanho do overlay é arbitrário.
+    /// Raio de referência, em pontos da tela. Nil até a primeira confirmação ou
+    /// a primeira pinça: antes disso o tamanho do overlay é arbitrário.
     private var referenceRadius: CGFloat?
     /// Acertos seguidos da trava na última leitura que a porta viu. Nil se
     /// essa leitura não tinha trava.
@@ -63,7 +69,10 @@ struct TrackedPlacementGate: Equatable {
 
     /// A trava atual leva o overlay.
     var followsLock: Bool { decision == .follow }
-    /// Há uma trava de outro tamanho à espera do cirurgião.
+    /// O tamanho do limbo na tela, como alguém de confiança o deixou. Nil
+    /// antes disso.
+    var knownRadius: CGFloat? { referenceRadius }
+    /// Há uma trava não confirmada à espera do cirurgião.
     var isHolding: Bool { decision == .hold }
 
     /// A porta depois de ver o estado atual do rastreio. `tracked` é o
@@ -74,8 +83,16 @@ struct TrackedPlacementGate: Equatable {
             return TrackedPlacementGate(decision: .none, referenceRadius: referenceRadius,
                                         lastLockHits: nil)
         }
-        guard let reference = referenceRadius else {
+        // Os vasos em volta do círculo são os da foto: é o limbo, do tamanho
+        // que for (um degrau de aumento do microscópio, por exemplo).
+        guard state.estimate?.vesselMatch == nil else {
             return TrackedPlacementGate(decision: .follow, referenceRadius: tracked.radius,
+                                        lastLockHits: state.hits)
+        }
+        // Ninguém disse ainda que tamanho o limbo tem na tela. Com a pupila
+        // dilatada esta trava pode ser a pupila: quem diz é o cirurgião.
+        guard let reference = referenceRadius else {
+            return TrackedPlacementGate(decision: .hold, referenceRadius: nil,
                                         lastLockHits: state.hits)
         }
         // Trava nova: não havia trava, ou o rastreio recomeçou a contagem

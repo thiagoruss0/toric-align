@@ -17,6 +17,8 @@ import UIKit.UIGestureRecognizerSubclass
 /// entrega os dedos, e a leitura deles (`HandTouches`) recomeça do zero toda
 /// vez que os dedos saem da tela.
 struct HandGestureLayer: UIViewRepresentable {
+    /// Com o olho travado, o tamanho do anel é do rastreio e a pinça não age.
+    var trackerOwnsSize: Bool
     var onEvent: (HandGestureEvent) -> Void
 
     func makeUIView(context: Context) -> UIView {
@@ -25,10 +27,12 @@ struct HandGestureLayer: UIViewRepresentable {
         view.isMultipleTouchEnabled = true
         let recognizer = HandGestureRecognizer()
         recognizer.onEvent = onEvent
+        recognizer.trackerOwnsSize = trackerOwnsSize
         // Diagnóstico: anota onde os dedos estão a cada leitura (só na versão
         // de desenvolvimento; ver `GestureDiary`).
-        recognizer.onReading = { points, fingersElsewhere in
-            GestureDiary.shared.fingers(points: points, fingersElsewhere: fingersElsewhere)
+        recognizer.onReading = { points, contactRadii, fingersElsewhere in
+            GestureDiary.shared.fingers(points: points, contactRadii: contactRadii,
+                                        fingersElsewhere: fingersElsewhere)
         }
         view.addGestureRecognizer(recognizer)
         return view
@@ -37,6 +41,7 @@ struct HandGestureLayer: UIViewRepresentable {
     func updateUIView(_ uiView: UIView, context: Context) {
         for case let recognizer as HandGestureRecognizer in uiView.gestureRecognizers ?? [] {
             recognizer.onEvent = onEvent
+            recognizer.trackerOwnsSize = trackerOwnsSize
         }
     }
 }
@@ -50,8 +55,11 @@ struct HandGestureLayer: UIViewRepresentable {
 final class HandGestureRecognizer: UIGestureRecognizer {
     var onEvent: (HandGestureEvent) -> Void = { _ in }
     /// Recebe cada leitura dos dedos, antes dos avisos que ela gerar. Serve
-    /// ao diagnóstico; não muda o gesto.
-    var onReading: ([CGPoint], Bool) -> Void = { _, _ in }
+    /// ao diagnóstico; não muda o gesto. Traz os pontos, o tamanho do
+    /// contato de cada dedo no vidro e se há um dedo num controle.
+    var onReading: ([CGPoint], [CGFloat], Bool) -> Void = { _, _, _ in }
+    /// O tamanho do anel é do rastreio agora (ver `HandGestureLayer`).
+    var trackerOwnsSize = false
 
     /// Dedos na camada, na ordem em que chegaram.
     private var fingers = LayerFingers<UITouch>()
@@ -82,11 +90,13 @@ final class HandGestureRecognizer: UIGestureRecognizer {
 
     /// O iOS chama ao fim de cada sequência de toques, e também quando ele
     /// mesmo interrompe uma. Zerar aqui garante que nenhum dedo fica contado
-    /// depois de sair, e que todo gesto em curso recebe o seu fim.
+    /// depois de sair, e que todo gesto em curso recebe o seu fim. Leva a hora
+    /// de agora, no mesmo relógio dos eventos do iOS: sem ela, dedos parados
+    /// há um segundo contariam como dedos ainda andando.
     override func reset() {
         super.reset()
         fingers = LayerFingers()
-        read(fingerPoints: [], fingersElsewhere: false)
+        read(fingerPoints: [], fingersElsewhere: false, at: ProcessInfo.processInfo.systemUptime)
     }
 
     /// Os dedos da camada como estão agora. Um dedo que está na tela e não
@@ -99,15 +109,22 @@ final class HandGestureRecognizer: UIGestureRecognizer {
     private func readFingers(with event: UIEvent) {
         let onScreen = event.allTouches?.filter(\.isOnScreen) ?? []
         read(fingerPoints: fingers.fingers.map { $0.location(in: view) },
-             fingersElsewhere: fingers.hasFingerElsewhere(among: onScreen))
+             contactRadii: fingers.fingers.map(\.majorRadius),
+             fingersElsewhere: fingers.hasFingerElsewhere(among: onScreen),
+             at: event.timestamp)
     }
 
     /// Passa uma leitura dos dedos para `HandTouches` e entrega os avisos
     /// que ela gerou. Recebe pontos, e não toques, para os testes poderem
     /// entrar pelo mesmo caminho: um toque de verdade só o iOS fabrica.
-    func read(fingerPoints: [CGPoint], fingersElsewhere: Bool) {
-        onReading(fingerPoints, fingersElsewhere)
-        let step = reading.updated(to: fingerPoints, fingersElsewhere: fingersElsewhere)
+    /// `contactRadii` só vai para o diagnóstico: a leitura do gesto não o usa.
+    /// `time` é a hora da leitura (a do evento do iOS): a regra dos dois
+    /// dedos precisa dela para saber quando os dedos pararam.
+    func read(fingerPoints: [CGPoint], contactRadii: [CGFloat] = [], fingersElsewhere: Bool,
+              at time: TimeInterval? = nil) {
+        onReading(fingerPoints, contactRadii, fingersElsewhere)
+        let step = reading.updated(to: fingerPoints, fingersElsewhere: fingersElsewhere,
+                                   trackerOwnsSize: trackerOwnsSize, at: time)
         reading = step.touches
         step.events.forEach(onEvent)
     }

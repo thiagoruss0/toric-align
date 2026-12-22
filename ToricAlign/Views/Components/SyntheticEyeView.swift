@@ -10,6 +10,11 @@ struct SyntheticEyeView: View {
     /// zoom de 1× — para testar o rastreio do limbo. O campo do microscópio
     /// não se move.
     var eyeOffset: CGSize = .zero
+    /// Raio da pupila ÷ raio do limbo. Dilatada para a cirurgia passa de 0,6.
+    var pupilShare: Double = Self.undilatedPupilShare
+
+    nonisolated static let undilatedPupilShare = 0.38
+    nonisolated static let dilatedPupilShare = 0.7
 
     var body: some View {
         GeometryReader { geo in
@@ -85,8 +90,9 @@ struct SyntheticEyeView: View {
                          with: .color(.black.opacity(0.55)))
 
                 // Pupila e reflexo.
-                ctx.fill(Path(ellipseIn: CGRect(x: -limbusR * 0.38, y: -limbusR * 0.38,
-                                                width: limbusR * 0.76, height: limbusR * 0.76)),
+                let pupilR = limbusR * pupilShare
+                ctx.fill(Path(ellipseIn: CGRect(x: -pupilR, y: -pupilR,
+                                                width: pupilR * 2, height: pupilR * 2)),
                          with: .color(.black))
                 ctx.fill(Path(ellipseIn: CGRect(x: -limbusR * 0.18, y: -limbusR * 0.3,
                                                 width: limbusR * 0.12, height: limbusR * 0.12)),
@@ -101,9 +107,11 @@ struct SyntheticEyeView: View {
     static func renderImage(size: CGSize = CGSize(width: 1920, height: 1080),
                             rotationDeg: Double = 0,
                             zoom: CGFloat = 1,
-                            eyeOffset: CGSize = .zero) -> UIImage? {
+                            eyeOffset: CGSize = .zero,
+                            pupilShare: Double = undilatedPupilShare) -> UIImage? {
         let renderer = ImageRenderer(content:
-            SyntheticEyeView(rotationDeg: rotationDeg, zoom: zoom, eyeOffset: eyeOffset)
+            SyntheticEyeView(rotationDeg: rotationDeg, zoom: zoom, eyeOffset: eyeOffset,
+                             pupilShare: pupilShare)
                 .frame(width: size.width, height: size.height)
         )
         renderer.scale = 1
@@ -115,6 +123,8 @@ extension SyntheticEyeView {
     /// Controle "Olho" do simulador: um número só move o olho na diagonal
     /// (mais na horizontal que na vertical), para o rastreio ter o que seguir.
     static let benchShiftRange = -0.15...0.15
+    /// Controle "Pupila" do simulador: da fechada à mais dilatada.
+    static let benchPupilRange = 0.3...0.8
     private static let benchVerticalShare = 0.4
 
     static func benchOffset(shift: Double) -> CGSize {

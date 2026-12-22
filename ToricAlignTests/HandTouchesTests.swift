@@ -13,6 +13,10 @@ final class HandTouchesTests: XCTestCase {
     private struct Layer {
         var touches = HandTouches()
         var events: [HandGestureEvent] = []
+        /// A hora da última leitura (segundos) e os dedos dela. Cada leitura
+        /// vem um quadro de tela depois da anterior.
+        private var clock: TimeInterval = 0
+        private var lastPoints: [CGPoint] = []
 
         /// Os dedos que estão na camada. `withAnotherOnAControl` diz que há
         /// mais um dedo na tela, em cima de um controle, que a camada não
@@ -22,13 +26,23 @@ final class HandTouchesTests: XCTestCase {
         }
 
         mutating func read(_ points: [CGPoint], withAnotherOnAControl: Bool = false) {
-            let step = touches.updated(to: points, fingersElsewhere: withAnotherOnAControl)
+            clock += 1.0 / 60
+            let step = touches.updated(to: points, fingersElsewhere: withAnotherOnAControl, at: clock)
             touches = step.touches
             events += step.events
+            lastPoints = points
         }
 
         mutating func lift() {
             read([])
+        }
+
+        /// Os dedos ficam onde estão por um quinto de segundo: pararam. O
+        /// iOS só avisa quando um dedo anda, então a leitura seguinte chega
+        /// depois desse tempo, no mesmo lugar.
+        mutating func rest() {
+            clock += 0.2
+            read(lastPoints)
         }
 
         /// Os avisos desde a última vez que alguém perguntou.
@@ -453,25 +467,26 @@ final class HandTouchesTests: XCTestCase {
         XCTAssertEqual(layer.takeEvents(), [.pinchEnded])
     }
 
-    /// O outro movimento entra quando passa a ser o maior: depois de girar,
-    /// uma pinça de propósito, bem aberta, vale.
-    func testThePinchJoinsATwistOnceItIsTheLargerMovement() {
+    /// O outro movimento entra quando passa a ser o maior: abrindo e girando
+    /// ao mesmo tempo, sem o giro parar, a pinça só vale quando a abertura
+    /// passa de tudo o que os dedos já giraram. (Com o giro parado ela entra
+    /// antes: ver "girar e depois abrir, no mesmo toque".)
+    func testThePinchJoinsATwistStillGoingOnceItIsTheLargerMovement() {
         var layer = Layer()
         twoFingers(&layer, gap: 100, angleDeg: 0)
         twoFingers(&layer, gap: 100, angleDeg: 10)
-        twoFingers(&layer, gap: 115, angleDeg: 10)
+        twoFingers(&layer, gap: 118, angleDeg: 17)
         XCTAssertEqual(magnifications(in: layer.takeEvents()), [],
-                       "15 % ainda é menos caminho de dedo que os 10° já girados")
+                       "18 % é menos caminho de dedo que os 17° já girados, e os dedos giraram junto")
 
-        twoFingers(&layer, gap: 130, angleDeg: 10)
-        twoFingers(&layer, gap: 150, angleDeg: 10)
+        twoFingers(&layer, gap: 150, angleDeg: 25)
+        twoFingers(&layer, gap: 170, angleDeg: 25)
         let events = layer.takeEvents()
-        XCTAssertEqual(magnifications(in: events).count, 2)
-        XCTAssertEqual(magnifications(in: events)[0], 1, accuracy: 1e-9, "entra aos 30 %, sem salto")
-        XCTAssertEqual(magnifications(in: events)[1], 1.2, accuracy: 1e-9, "50 % menos os 30 %")
-        XCTAssertEqual(twists(in: events).count, 2)
-        XCTAssertEqual(twists(in: events).last ?? 1, 0, accuracy: 1e-9,
-                       "o giro começou aos 10° e os dedos não giraram mais")
+        let seen = magnifications(in: events)
+        XCTAssertEqual(seen.count, 2)
+        XCTAssertEqual(seen.first ?? 0, 1, accuracy: 1e-9, "entra aos 50 %, que passam dos 25°, sem salto")
+        XCTAssertEqual(seen.last ?? 0, 1.2, accuracy: 1e-9, "70 % menos os 50 %")
+        XCTAssertFalse(events.contains(.twistUndone), "o giro de 10° já era de propósito")
 
         layer.lift()
         XCTAssertEqual(layer.takeEvents(), [.pinchEnded, .twistEnded])
@@ -617,8 +632,186 @@ final class HandTouchesTests: XCTestCase {
         XCTAssertFalse(events.contains(.pinchEnded))
         XCTAssertEqual(magnifications(in: events).last ?? 0, 1.2, accuracy: 1e-9, "25 % menos os 5 % do começo")
 
+        // O giro veio depois de uma pinça firme e os dedos saem sem parar:
+        // pode ser a mão saindo do vidro, e é desfeito. A pinça fica.
+        layer.lift()
+        XCTAssertEqual(layer.takeEvents(), [.twistUndone, .pinchEnded, .twistEnded])
+    }
+
+    // MARK: girar e depois abrir, no mesmo toque
+
+    /// O caso do iPhone: girar 40°, parar, e abrir a pinça sem tirar os
+    /// dedos. A abertura (60 %) é menor que o giro (40° são 70 % na mesma
+    /// medida), mas o giro já parou: desde que ele parou, os dedos só
+    /// abriram. A pinça entra, sem salto, e o giro fica como está.
+    func testOpeningAfterAFirmTwistHasStoppedIsAPinchEvenIfSmallerThanTheTwist() {
+        var layer = Layer()
+        twoFingers(&layer, gap: 100, angleDeg: 0)
+        twoFingers(&layer, gap: 100, angleDeg: 5)
+        twoFingers(&layer, gap: 100, angleDeg: 20)
+        twoFingers(&layer, gap: 100, angleDeg: 40)
+        _ = layer.takeEvents()
+
+        twoFingers(&layer, gap: 110, angleDeg: 40)
+        XCTAssertEqual(magnifications(in: layer.takeEvents()), [],
+                       "10 % ainda pode ser tremor de quem segura o giro")
+
+        twoFingers(&layer, gap: 120, angleDeg: 40)
+        twoFingers(&layer, gap: 140, angleDeg: 40)
+        twoFingers(&layer, gap: 160, angleDeg: 40)
+        let events = layer.takeEvents()
+        let seen = magnifications(in: events)
+        XCTAssertEqual(seen.count, 3)
+        XCTAssertEqual(seen.first ?? 0, 1, accuracy: 1e-9, "entra aos 20 %, sem salto")
+        XCTAssertEqual(seen.last ?? 0, 1.4, accuracy: 1e-9, "60 % menos os 20 %")
+        XCTAssertFalse(events.contains(.twistUndone), "o giro de propósito fica")
+        XCTAssertEqual(twists(in: events).last ?? 0, 35, accuracy: 1e-9)
+
         layer.lift()
         XCTAssertEqual(layer.takeEvents(), [.pinchEnded, .twistEnded])
+    }
+
+    /// A pinça que entra depois do giro é de propósito: o giro, que é maior
+    /// que ela, não a desfaz.
+    func testThePinchThatFollowsAFirmTwistIsNotUndoneByIt() {
+        var layer = Layer()
+        twoFingers(&layer, gap: 100, angleDeg: 0)
+        twoFingers(&layer, gap: 100, angleDeg: 20)
+        twoFingers(&layer, gap: 100, angleDeg: 40)
+        twoFingers(&layer, gap: 120, angleDeg: 40)
+        twoFingers(&layer, gap: 130, angleDeg: 41)
+        XCTAssertFalse(layer.takeEvents().contains(.pinchUndone))
+    }
+
+    /// Quem gira aproxima os dedos. Enquanto o giro segue andando, a
+    /// distância que muda junto é resto dele, por maior que fique no fim:
+    /// girar 45° fechando 20 % aos poucos não encolhe o anel.
+    func testTheGapThatChangesWhileTheTwistGoesOnIsNeverAPinch() {
+        var layer = Layer()
+        twoFingers(&layer, gap: 100, angleDeg: 0)
+        twoFingers(&layer, gap: 100, angleDeg: 10)
+        twoFingers(&layer, gap: 95, angleDeg: 20)
+        twoFingers(&layer, gap: 90, angleDeg: 30)
+        twoFingers(&layer, gap: 85, angleDeg: 40)
+        twoFingers(&layer, gap: 80, angleDeg: 45)
+        XCTAssertEqual(magnifications(in: layer.takeEvents()), [])
+    }
+
+    /// Abrir e girar ao mesmo tempo, depois do giro, não é uma pinça clara:
+    /// a abertura tem de ser o dobro do que os dedos giraram junto.
+    func testOpeningWhileStillTurningAfterAFirmTwistIsNotAPinch() {
+        var layer = Layer()
+        twoFingers(&layer, gap: 100, angleDeg: 0)
+        twoFingers(&layer, gap: 100, angleDeg: 20)
+        twoFingers(&layer, gap: 100, angleDeg: 40)
+        twoFingers(&layer, gap: 110, angleDeg: 37)
+        twoFingers(&layer, gap: 120, angleDeg: 33)
+        XCTAssertEqual(magnifications(in: layer.takeEvents()), [],
+                       "20 % de abertura com 7° de volta: 7° é mais que metade de 20 %")
+    }
+
+    // MARK: abrir e depois girar, no mesmo toque
+
+    /// O espelho de girar e depois abrir: com a pinça parada, girar perto de
+    /// 9° já é um giro, mesmo menor que a pinça. Entra sem salto.
+    func testTurningAfterAFirmPinchHasStoppedIsATwistEvenIfSmallerThanThePinch() {
+        var layer = Layer()
+        twoFingers(&layer, gap: 100, angleDeg: 0)
+        twoFingers(&layer, gap: 130, angleDeg: 0)
+        twoFingers(&layer, gap: 160, angleDeg: 0)
+        twoFingers(&layer, gap: 160, angleDeg: 5)
+        XCTAssertEqual(twists(in: layer.takeEvents()), [], "5° ainda é o arco do polegar")
+
+        twoFingers(&layer, gap: 160, angleDeg: 10)
+        twoFingers(&layer, gap: 160, angleDeg: 20)
+        let seen = twists(in: layer.takeEvents())
+        XCTAssertEqual(seen.count, 2)
+        XCTAssertEqual(seen.first ?? 1, 0, accuracy: 1e-9, "entra aos 10°, sem salto")
+        XCTAssertEqual(seen.last ?? 0, 10, accuracy: 1e-9)
+    }
+
+    /// Esse giro só fica se os dedos pararem antes de sair: parou, vale.
+    func testTheTwistAfterAPinchStaysWhenTheFingersRestBeforeLeaving() {
+        var layer = Layer()
+        twoFingers(&layer, gap: 100, angleDeg: 0)
+        twoFingers(&layer, gap: 130, angleDeg: 0)
+        twoFingers(&layer, gap: 160, angleDeg: 0)
+        twoFingers(&layer, gap: 160, angleDeg: 10)
+        twoFingers(&layer, gap: 160, angleDeg: 20)
+        layer.rest()
+        _ = layer.takeEvents()
+
+        layer.lift()
+        XCTAssertEqual(layer.takeEvents(), [.pinchEnded, .twistEnded])
+    }
+
+    /// Enquanto os dedos giram junto com a abertura, o giro não entra: é o
+    /// arco do polegar de uma pinça grande.
+    func testTurningWhileThePinchStillGoesIsNotATwist() {
+        var layer = Layer()
+        twoFingers(&layer, gap: 100, angleDeg: 0)
+        twoFingers(&layer, gap: 130, angleDeg: 0)
+        twoFingers(&layer, gap: 160, angleDeg: 4)
+        twoFingers(&layer, gap: 200, angleDeg: 9)
+        twoFingers(&layer, gap: 240, angleDeg: 14)
+        XCTAssertEqual(twists(in: layer.takeEvents()), [])
+    }
+
+    // MARK: a mão saindo do vidro
+
+    /// Medido no iPhone em 21/12/2026: depois de várias pinças num toque só
+    /// (a maior fechando 48 %), a mão girou 34° ao sair do vidro, e o eixo
+    /// andava 5,9°. O giro aparece na tela enquanto os dedos giram, mas como
+    /// eles saem sem parar, é desfeito: o eixo volta para onde estava.
+    func testTheHandTurningAsItLeavesAfterAPinchDoesNotMoveTheAxis() {
+        var layer = Layer()
+        twoFingers(&layer, gap: 100, angleDeg: 0)
+        twoFingers(&layer, gap: 70, angleDeg: 0)
+        twoFingers(&layer, gap: 52, angleDeg: 0)
+        twoFingers(&layer, gap: 80, angleDeg: -1)
+        _ = layer.takeEvents()
+
+        twoFingers(&layer, gap: 87, angleDeg: -10)
+        twoFingers(&layer, gap: 82, angleDeg: -24)
+        twoFingers(&layer, gap: 80, angleDeg: -34)
+        _ = layer.takeEvents()
+
+        layer.lift()
+        XCTAssertEqual(layer.takeEvents(), [.twistUndone, .pinchEnded, .twistEnded])
+    }
+
+    // MARK: a parada dos dedos
+
+    /// Medido no iPhone em 21/12/2026: um giro de 46° feito já abrindo um
+    /// pouco os dedos, parado 0,7 s na tela, sumia inteiro quando os dedos
+    /// abriam mais. Vale o que estava na tela quando os dedos pararam: o
+    /// giro fica, e a abertura que vem depois entra como pinça.
+    func testATwistTheFingersRestedOnIsNotUndoneByOpeningAfterwards() {
+        var layer = Layer()
+        twoFingers(&layer, gap: 100, angleDeg: 0)
+        twoFingers(&layer, gap: 130, angleDeg: 20)
+        twoFingers(&layer, gap: 160, angleDeg: 45)
+        layer.rest()
+        _ = layer.takeEvents()
+
+        twoFingers(&layer, gap: 220, angleDeg: 45)
+        twoFingers(&layer, gap: 300, angleDeg: 45)
+        let events = layer.takeEvents()
+        XCTAssertFalse(events.contains(.twistUndone), "o giro parou na tela: fica")
+        XCTAssertEqual(magnifications(in: events).last ?? 0, 1.8, accuracy: 1e-9,
+                       "a pinça entra aos 120 % e conta dali")
+    }
+
+    /// Sem a parada, o mesmo giro ainda é desfeito: os dedos abriram mais do
+    /// que giraram, e ele era resto da pinça.
+    func testTheSameTwistWithoutARestIsStillUndoneByALargerOpening() {
+        var layer = Layer()
+        twoFingers(&layer, gap: 100, angleDeg: 0)
+        twoFingers(&layer, gap: 130, angleDeg: 20)
+        twoFingers(&layer, gap: 160, angleDeg: 45)
+        twoFingers(&layer, gap: 220, angleDeg: 45)
+        twoFingers(&layer, gap: 300, angleDeg: 45)
+        XCTAssertTrue(layer.takeEvents().contains(.twistUndone))
     }
 
     // MARK: de um dedo para dois, e de volta

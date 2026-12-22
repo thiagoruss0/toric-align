@@ -13,10 +13,12 @@ extension View {
 struct LimbusTrackingToggle: View {
     @Binding var isOn: Bool
     var status: LimbusTrackingStatus
+    /// Há foto de referência: o rastreio procura os vasos dela.
+    var matchesVessels: Bool
 
     var body: some View {
         Toggle(isOn: $isOn) {
-            Label(status.label, systemImage: "scope").font(.caption.bold())
+            Label(status.label(matchesVessels: matchesVessels), systemImage: "scope").font(.caption.bold())
         }
         .toggleStyle(.button)
         .tint(tint)
@@ -88,6 +90,7 @@ struct AcceptHeldCircleButton: View {
 struct SimulatorBenchRow: View {
     @Binding var cyclotorsionDeg: Double
     @Binding var eyeShift: Double
+    @Binding var pupilShare: Double
 
     private static let cyclotorsionRange = -15.0...15.0
     private static let cyclotorsionStep = 0.5
@@ -109,6 +112,14 @@ struct SimulatorBenchRow: View {
                 Slider(value: $eyeShift, in: SyntheticEyeView.benchShiftRange)
                     .frame(width: 80)
                     .accessibilityIdentifier("sim-eye-shift-slider")
+            }
+            .controlChip(.purple.opacity(0.4))
+
+            HStack(spacing: 4) {
+                Text("Pupila").font(.caption2)
+                Slider(value: $pupilShare, in: SyntheticEyeView.benchPupilRange)
+                    .frame(width: 80)
+                    .accessibilityIdentifier("sim-pupil-slider")
             }
             .controlChip(.purple.opacity(0.4))
             Spacer()

@@ -39,6 +39,8 @@ struct SurgeryOverlayPlacement: Equatable {
 
     /// A trava atual do rastreio leva o overlay.
     var followsLock: Bool { gate.followsLock }
+    /// O tamanho do limbo na tela, se alguém de confiança já o definiu.
+    var knownRadius: CGFloat? { gate.knownRadius }
     /// Há um círculo retido à espera do cirurgião.
     var isHolding: Bool { gate.isHolding }
 

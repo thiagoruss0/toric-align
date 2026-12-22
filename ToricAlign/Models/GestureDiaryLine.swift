@@ -13,19 +13,26 @@ import CoreGraphics
 enum GestureDiaryLine {
     static let header =
         "t_ms;tipo;dedos;abertura_pt;angulo_graus;em_controle;aviso;valor;raio_pt;giro_graus;rastreio"
+            + ";contato1_pt;contato2_pt"
 
-    /// Onde os dedos da camada estão agora. `fingersElsewhere` diz se há um
-    /// dedo em cima de um controle.
-    static func fingers(atMs: Int, points: [CGPoint], fingersElsewhere: Bool) -> String {
+    /// Onde os dedos da camada estão agora. `contactRadii` é o tamanho do
+    /// contato de cada dedo no vidro (o raio maior que o iOS mede, em
+    /// pontos), na ordem dos dedos; só os dois primeiros são anotados.
+    /// `fingersElsewhere` diz se há um dedo em cima de um controle.
+    static func fingers(atMs: Int, points: [CGPoint], contactRadii: [CGFloat] = [],
+                        fingersElsewhere: Bool) -> String {
         let pair = points.count >= 2 ? (points[0], points[1]) : nil
         let gap = pair.map { hypot($0.1.x - $0.0.x, $0.1.y - $0.0.y) }
         let angleDeg = pair.map { atan2($0.1.y - $0.0.y, $0.1.x - $0.0.x) * 180 / .pi }
+        let contacts = (0..<2).map { finger in
+            finger < contactRadii.count ? number(contactRadii[finger], decimals: 2) : ""
+        }
         return joined([
             String(atMs), "dedos", String(points.count),
             gap.map { number($0, decimals: 2) } ?? "",
             angleDeg.map { number($0, decimals: 2) } ?? "",
             flag(fingersElsewhere), "", "", "", "", "",
-        ])
+        ] + contacts)
     }
 
     /// Um aviso de gesto e como o overlay ficou depois dele.
@@ -36,7 +43,7 @@ enum GestureDiaryLine {
             String(atMs), "efeito", "", "", "", "", name,
             value.map { number($0, decimals: 4) } ?? "",
             number(radius, decimals: 2), number(rotationDeg, decimals: 2),
-            flag(trackerOwnsPlacement),
+            flag(trackerOwnsPlacement), "", "",
         ])
     }
 

@@ -48,9 +48,18 @@ final class SurgeryOverlayPlacementTests: XCTestCase {
                placement: SurgeryOverlayPlacement(center: viewCenter, radius: 120))
     }
 
+    /// Tela em que o cirurgião pôs o anel no tamanho do limbo (160 pt).
+    private func screenSizedByHand() -> Screen {
+        var screen = newScreen()
+        screen.placement = screen.placement.resizedByHand(
+            from: screen.placement.radius,
+            magnification: limbusRadiusOnScreen / screen.placement.radius)
+        return screen
+    }
+
     /// Tela com o overlay já seguindo o limbo (160 pt de raio).
     private func screenFollowingTheLimbus() -> Screen {
-        var screen = newScreen()
+        var screen = screenSizedByHand()
         screen.read(estimate(radius: limbusRadius))
         screen.read(estimate(radius: limbusRadius))
         return screen
@@ -58,10 +67,31 @@ final class SurgeryOverlayPlacementTests: XCTestCase {
 
     // MARK: rastreio
 
-    func testTheOverlayGoesToTheEyeOnTheFirstLock() {
+    /// Sem tamanho posto pelo cirurgião e sem os vasos para confirmar, a
+    /// primeira trava pode ser a pupila: o anel não sai do lugar.
+    func testTheFirstLockDoesNotMoveARingNobodySized() throws {
         var screen = newScreen()
+        screen.read(estimate(radius: limbusRadius * 0.7, x: 0.6))
+        screen.read(estimate(radius: limbusRadius * 0.7, x: 0.6))
+        XCTAssertTrue(screen.placement.isHolding)
+        XCTAssertEqual(screen.placement.circle, newScreen().placement.circle)
+    }
+
+    /// Confirmado pelos vasos, o limbo leva o anel na hora, do tamanho que for.
+    func testALimbusConfirmedByTheVesselsTakesTheRingAtOnce() {
+        var screen = newScreen()
+        var reading = estimate(radius: limbusRadius * 1.5, x: 0.6)
+        reading.vesselMatch = .init(correlation: 0.9, rotationDeg: 0)
+        screen.read(reading)
+        screen.read(reading)
+        XCTAssertTrue(screen.placement.followsLock)
+        XCTAssertEqual(screen.placement.radius, limbusRadiusOnScreen * 1.5, accuracy: 1e-6)
+    }
+
+    func testTheOverlayGoesToTheEyeOnTheFirstLock() {
+        var screen = screenSizedByHand()
         screen.read(estimate(radius: limbusRadius, x: 0.6))
-        XCTAssertEqual(screen.placement.radius, 120, "uma leitura só ainda não trava")
+        XCTAssertEqual(screen.placement.center, viewCenter, "uma leitura só ainda não trava")
 
         screen.read(estimate(radius: limbusRadius, x: 0.6))
         XCTAssertTrue(screen.placement.followsLock)
@@ -151,7 +181,7 @@ final class SurgeryOverlayPlacementTests: XCTestCase {
     /// A tela gira 180° e o overlay acompanha o olho, que passou para o outro
     /// lado. O estado do rastreio é o mesmo; só o lugar na tela mudou.
     func testAScreenChangeTakesAFollowedOverlayToWhereTheEyeNowIs() throws {
-        var screen = newScreen()
+        var screen = screenSizedByHand()
         screen.read(estimate(radius: limbusRadius, x: 0.6))
         screen.read(estimate(radius: limbusRadius, x: 0.6))
         XCTAssertEqual(screen.placement.center.x, 480, accuracy: 1e-6)

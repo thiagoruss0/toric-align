@@ -12,13 +12,16 @@ struct CameraPreviewView: View {
     var simulatedCyclotorsionDeg: Double = 0
     /// Olho fora do centro (só no simulador, para testar o rastreio do limbo).
     var simulatedEyeOffset: CGSize = .zero
+    /// Pupila do olho simulado, em fração do limbo.
+    var simulatedPupilShare = SyntheticEyeView.undilatedPupilShare
 
     var body: some View {
         Group {
             if camera.isSimulator {
                 SyntheticEyeView(rotationDeg: simulatedCyclotorsionDeg,
                                  zoom: camera.zoom,
-                                 eyeOffset: simulatedEyeOffset)
+                                 eyeOffset: simulatedEyeOffset,
+                                 pupilShare: simulatedPupilShare)
             } else {
                 PreviewLayerView(camera: camera)
             }

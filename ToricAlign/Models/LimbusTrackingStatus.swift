@@ -8,7 +8,7 @@ enum LimbusTrackingStatus: Equatable {
     case off
     /// Ligado, mas sem olho travado: o overlay fica onde estava.
     case searching
-    /// Travado num círculo de outro tamanho, à espera do cirurgião (ver
+    /// Travado num círculo que ninguém confirmou, à espera do cirurgião (ver
     /// `TrackedPlacementGate`): o overlay fica onde estava.
     case held
     /// Olho travado e em movimento (ou piscando): o overlay vai junto.
@@ -37,11 +37,12 @@ enum LimbusTrackingStatus: Equatable {
         self == .moving || self == .steady
     }
 
-    /// Texto do botão.
-    var label: String {
+    /// Texto do botão. `matchesVessels` diz se há foto de referência para
+    /// comparar: aí o que se procura são os vasos dela.
+    func label(matchesVessels: Bool) -> String {
         switch self {
         case .off: "Rastrear"
-        case .searching: "Procurando olho"
+        case .searching: matchesVessels ? "Procurando vasos" : "Procurando olho"
         case .held: "Confira o círculo"
         case .moving, .steady: "Rastreando"
         }

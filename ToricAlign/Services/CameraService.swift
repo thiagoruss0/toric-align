@@ -289,9 +289,19 @@ extension CameraService {
     /// um a cada ~33 ms; meio segundo sem quadro novo é câmera parada.
     static let trackingFrameMaxAge: TimeInterval = 0.5
 
+    /// Quadro mais recente da câmera, reduzido, para o rastreio da cirurgia:
+    /// tons de cinza e, se `readsVessels`, a vermelhidão dos vasos.
+    func latestTrackingFrame(readsVessels: Bool) async -> TrackingFrame? {
+        await Task.detached(priority: .userInitiated) { [self] in
+            latestFrameCGImage(maxDimension: Self.trackingFrameMaxDimension,
+                               maxAge: Self.trackingFrameMaxAge)
+                .flatMap { TrackingFrame(cgImage: $0, readsVessels: readsVessels) }
+        }.value
+    }
+
     /// Quadro mais recente da câmera, reduzido e em tons de cinza, para o
     /// rastreio do limbo. Nil se a câmera não tem imagem recente. A conversão
-    /// roda fora da thread principal. Usado pela captura e pela cirurgia.
+    /// roda fora da thread principal. Usado pela captura.
     func latestTrackingFrame() async -> GrayImage? {
         await Task.detached(priority: .userInitiated) { [self] in
             latestFrameCGImage(maxDimension: Self.trackingFrameMaxDimension,

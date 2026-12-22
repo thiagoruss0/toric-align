@@ -23,14 +23,38 @@ final class GestureDiaryLineTests: XCTestCase {
             points: [CGPoint(x: 100, y: 100), CGPoint(x: 100, y: 300)],
             fingersElsewhere: false)
 
-        XCTAssertEqual(line, "1250;dedos;2;200.00;90.00;0;;;;;")
+        XCTAssertEqual(line, "1250;dedos;2;200.00;90.00;0;;;;;;;")
     }
 
     func testOneFingerHasNoGapAndNoAngle() {
         let line = GestureDiaryLine.fingers(atMs: 7, points: [CGPoint(x: 5, y: 5)],
                                             fingersElsewhere: true)
 
-        XCTAssertEqual(line, "7;dedos;1;;;1;;;;;")
+        XCTAssertEqual(line, "7;dedos;1;;;1;;;;;;;")
+    }
+
+    /// O tamanho do contato de cada dedo no vidro vai nas duas últimas
+    /// colunas, na ordem dos dedos: serve para ver se um dedo que está
+    /// saindo encosta cada vez menos.
+    func testTheContactOfEachOfTheTwoFingersGoesInTheLastColumns() {
+        let line = GestureDiaryLine.fingers(
+            atMs: 1250,
+            points: [CGPoint(x: 100, y: 100), CGPoint(x: 100, y: 300)],
+            contactRadii: [20.5, 13.25],
+            fingersElsewhere: false)
+
+        XCTAssertEqual(line, "1250;dedos;2;200.00;90.00;0;;;;;;20.50;13.25")
+    }
+
+    func testOneFingerFillsOnlyTheFirstContactColumn() {
+        let line = GestureDiaryLine.fingers(atMs: 7, points: [CGPoint(x: 5, y: 5)],
+                                            contactRadii: [18], fingersElsewhere: false)
+
+        XCTAssertEqual(line, "7;dedos;1;;;0;;;;;;18.00;")
+    }
+
+    func testTheHeaderEndsWithTheTwoContactColumns() {
+        XCTAssertTrue(GestureDiaryLine.header.hasSuffix(";rastreio;contato1_pt;contato2_pt"))
     }
 
     func testAPinchLineCarriesHowMuchTheFingersOpenedAndWhatTheOverlayBecame() {
@@ -38,7 +62,7 @@ final class GestureDiaryLineTests: XCTestCase {
                                            radius: 144, rotationDeg: -3.5,
                                            trackerOwnsPlacement: false)
 
-        XCTAssertEqual(line, "40;efeito;;;;;pinca;1.2345;144.00;-3.50;0")
+        XCTAssertEqual(line, "40;efeito;;;;;pinca;1.2345;144.00;-3.50;0;;")
     }
 
     func testATwistLineCarriesTheDegreesAndTheTrackerState() {
@@ -46,7 +70,7 @@ final class GestureDiaryLineTests: XCTestCase {
                                            radius: 150, rotationDeg: 8,
                                            trackerOwnsPlacement: true)
 
-        XCTAssertEqual(line, "41;efeito;;;;;giro;12.5000;150.00;8.00;1")
+        XCTAssertEqual(line, "41;efeito;;;;;giro;12.5000;150.00;8.00;1;;")
     }
 
     func testADragLineCarriesHowFarTheFingerWent() {
@@ -54,13 +78,13 @@ final class GestureDiaryLineTests: XCTestCase {
                                            radius: 150, rotationDeg: 0,
                                            trackerOwnsPlacement: false)
 
-        XCTAssertEqual(line, "2;efeito;;;;;arrasto;50.0000;150.00;0.00;0")
+        XCTAssertEqual(line, "2;efeito;;;;;arrasto;50.0000;150.00;0.00;0;;")
     }
 
     func testTheEndOfAGestureHasNoValue() {
         let line = GestureDiaryLine.effect(atMs: 3, event: .twistEnded, radius: 150,
                                            rotationDeg: 0, trackerOwnsPlacement: false)
 
-        XCTAssertEqual(line, "3;efeito;;;;;giro_fim;;150.00;0.00;0")
+        XCTAssertEqual(line, "3;efeito;;;;;giro_fim;;150.00;0.00;0;;")
     }
 }

@@ -1,426 +1,502 @@
 # ToricAlign
 
-**English summary.** ToricAlign is an open-source iPhone app that helps align toric intraocular lenses (IOLs) during cataract surgery. A gravity-leveled reference photo is taken at the slit lamp with the patient seated; at the surgical microscope, through a beam-splitter adapter (MicroREC), the app overlays the reference, a limbal protractor and the target axis on live video, and registers scleral vessels to correct for cyclotorsion. It makes no network calls, keeps all data on the device, and includes a per-case validation log with CSV export. Status: early (v0.3), 40 unit tests, tested on synthetic eyes and on-device; not yet validated on real eyes.
+ToricAlign is an open-source iPhone app that helps align **toric intraocular lenses (IOLs)** during cataract surgery. A gravity-leveled reference photo is taken at the slit lamp with the patient seated. At the surgical microscope, through a beam-splitter adapter (MicroREC, rear camera, landscape), the app overlays the reference, a limbal protractor and the target axis on live video, and registers scleral vessels to correct for cyclotorsion. It makes no network calls, keeps all data on the device, and includes a per-case validation log with CSV export.
 
-**Investigational use only.** This is an aid, not a medical device: it does not replace clinical judgment or biometry, has no regulatory clearance (ANVISA, FDA, CE), and must be checked against standard manual marking. Provided as is, without warranty.
+> **Investigational use only.** This is an aid, not a medical device: it does not replace
+> clinical judgment or biometry, and it has no regulatory clearance (ANVISA, FDA, CE).
+> Check it against a standard method (ink marking/Mendez ring) in the first cases.
+> Commercial distribution in Brazil would require registration as medical device software
+> (ANVISA). Provided as is, without warranty.
 
-Licensed under [Apache-2.0](LICENSE). The documentation below is in Portuguese; issues and pull requests in English are welcome.
+Licensed under [Apache-2.0](LICENSE). Issues and pull requests are welcome.
 
-App iPhone de auxílio à marcação do eixo de **LIO tórica** em cirurgia de catarata,
-usando o iPhone acoplado ao **split beam MicroREC** (câmera traseira, paisagem) no
-microscópio cirúrgico e na lâmpada de fenda.
+Status: **v0.3.13** (`MARKETING_VERSION`), on the iPhone 12 Pro as a development build
+since 2026-12-21, to record and check the hand gestures; **not yet checked under the
+microscope** and not validated on real eyes. Before that the device ran v0.3.12 (commit
+`a29b991`). 0.3.11 was a device-only build with no commit of its own. iOS 17+, iPhone only,
+landscape only, 318 unit tests (including a replay of the 185 two-finger touches recorded on
+the iPhone).
 
-> **Uso investigacional.** Ferramenta de auxílio — não substitui julgamento clínico
-> nem biometria. Validar contra método padrão (caneta/Mendez) nos primeiros casos.
-> Distribuição comercial exigiria registro como software-dispositivo médico (ANVISA).
+## Why it exists (evidence)
 
-Estado: **v0.3.13** (`MARKETING_VERSION`), conferida só no simulador e **ainda não
-instalada em aparelho**: o iPhone 12 Pro segue na v0.3.12, instalada em 2026-12-03
-(commit `a29b991`). A 0.3.11 foi uma build só de aparelho, sem commit próprio. iOS 17+,
-só iPhone, só paisagem, 238 testes de unidade.
+- Freehand manual marking is off by **3.2–4.6°** on average; smartphone apps bring that down
+  to **1.3–2.6°** (toriCAM/Pallas 2018; iToric/Khatib 2020, ICC 0.88 vs VERION).
+- The largest error is in the **intraoperative transfer**: even with a good reference, the
+  total error doubles depending on the transfer instrument (4.0° vs 8.4°, Lipsky 2019).
+  A digital overlay at the microscope replaces that step, which is what VERION does.
+- **Cyclotorsion** from seated to supine: mean absolute value ~4°, ≥5° in 40% of eyes, up to
+  ±12° (Nature Sci Rep 2020, 107 eyes). That is why the reference is captured **seated**.
+- Each **1° of misalignment ≈ 3.3%** loss of the toric effect (3° ≈ 10%; 30° = 100%).
+- Total error target for the system: **≤ 3°**.
 
-## Por que existe (evidência)
+## Two iPhones (slit lamp + microscope)
 
-- Marcação manual livre erra em média **3,2–4,6°**; apps de smartphone reduzem para
-  **1,3–2,6°** (toriCAM/Pallas 2018; iToric/Khatib 2020, ICC 0,88 vs VERION).
-- O maior erro está na **transferência intraoperatória**: mesmo com boa referência,
-  o erro total dobra conforme o instrumento de transferência (4,0° vs 8,4°, Lipsky 2019).
-  O overlay digital no microscópio substitui essa etapa — é o que o VERION faz.
-- **Ciclotorção** sentado→deitado: média absoluta ~4°, ≥5° em 40% dos olhos, até ±12°
-  (Nature Sci Rep 2020, 107 olhos). Por isso a referência é capturada **sentado**.
-- Cada **1° de desalinhamento ≈ 3,3%** de perda do efeito tórico (3° ≈ 10%; 30° = 100%).
-- Meta de erro total do sistema: **≤ 3°**.
+The app runs on separate devices: here, an **iPhone 12 Pro at the slit lamp** and an
+**iPhone 14 Pro on the microscope's MicroREC**. Capture, mark and plan on the first one;
+inside the case, use **Transferência entre iPhones** (transfer between iPhones), which has
+two routes:
 
-## Dois iPhones (lâmpada de fenda + microscópio)
+- **Salvar no iCloud Drive** (save to iCloud Drive): writes the `.toricase` to the folder you
+  choose; on the other iPhone (same Apple ID), tap **Importar** (import) on the home screen or
+  open the file from the Files app. Route verified in the field, office → operating room.
+- **Preparar envio direto → Enviar** (prepare direct transfer → send): AirDrop, WhatsApp or
+  any share sheet destination; on the other iPhone, tapping the file opens ToricAlign and
+  imports it.
 
-O app roda em aparelhos distintos: aqui, **iPhone 12 Pro na lâmpada de fenda** e
-**iPhone 14 Pro no MicroREC do microscópio**. Capture, marque e planeje no primeiro;
-no caso, use **Transferência entre iPhones**, que tem dois caminhos:
+When the file arrives through "open in" (AirDrop, Files), iOS leaves a copy in
+`Documents/Inbox`; since 0.3.10 it is deleted after the import. The original file picked in
+**Importar** stays where it is.
 
-- **Salvar no iCloud Drive** — grava o `.toricase` na pasta que você escolher; no outro
-  iPhone (mesmo Apple ID), toque em **Importar** na tela inicial ou abra o arquivo pelo
-  app Arquivos. Caminho verificado em campo, consultório → centro cirúrgico.
-- **Preparar envio direto → Enviar** — AirDrop, WhatsApp ou qualquer destino da folha de
-  compartilhamento; no outro iPhone, tocar no arquivo abre o ToricAlign e importa.
+A `.toricase` is a JSON file with the case, the markings, the plan and the reference photo
+embedded as JPEG. Importing the same case again replaces the previous version (same id).
+Apple's free signing lasts 7 days and counts per device, so both have to be reinstalled
+within that interval.
 
-Quando o arquivo chega por "abrir em" (AirDrop, Arquivos), o iOS deixa uma cópia em
-`Documents/Inbox`; desde a 0.3.10 ela é apagada depois da importação. O arquivo original
-escolhido em **Importar** fica onde está.
+## Clinical workflow
 
-O `.toricase` é um JSON com o caso, as marcações, o planejamento e a foto de referência
-embutida em JPEG. Reimportar o mesmo caso substitui a versão anterior (mesmo id).
-A assinatura gratuita da Apple vale 7 dias e conta por aparelho — os dois precisam ser
-reinstalados nesse intervalo.
+The app's interface is in Brazilian Portuguese. Button names and messages are quoted below as
+they appear on screen, with the English meaning next to the first use:
 
-## Fluxo clínico
-
-O caso nasce com o mínimo: **nome (ou iniciais) e olho (OD/OE)**. Nenhum eixo é pedido
-antes da biometria. Dentro do caso, cinco passos:
-
-1. **Foto de referência** — lâmpada de fenda, paciente **sentado**, cabeça bem apoiada,
-   fixação ao longe, pupila **não dilatada**. A gravidade grava o horizonte verdadeiro no
-   momento do disparo e a foto é salva já nivelada (meridiano 0–180° objetivo, mesmo com
-   o iPhone levemente girado no suporte). **Trava de ±30°**: acima disso a leitura é
-   considerada ruim e a foto é salva sem girar, em vez de sair torta. Se o iPhone estiver
-   deitado demais para a gravidade informar o horizonte, aparece um aviso vermelho na tela.
-   No mesmo painel: zoom (inicia em 1,5×), trava AE/AF, giro de 180° (para ótica que
-   entrega a imagem de cabeça para baixo; a escolha fica lembrada), inversão do sinal
-   do horizonte e **Rastrear**. Sobre o vídeo fica um **anel de graus** (número de 10 em
-   10°, escala 0–180° nos dois lados), já girado pelo nivelamento para mostrar o meridiano
-   que será salvo. Com **Rastrear** ligado (padrão), o app procura o limbo no vídeo e o
-   anel acompanha o olho: amarelo em movimento, verde parado. Enquanto não acha o olho, ou
-   com o rastreio desligado, fica um guia branco fixo no centro. Se a câmera parar de
-   entregar imagem, o anel solta em vez de ficar verde sobre um quadro congelado. No
-   disparo o limbo é
-   procurado de novo na foto já nivelada e o círculo da marcação nasce sobre ele.
-   Depois do disparo o app vai direto para a marcação.
-2. **Marcação** — ajustar o círculo do limbo (arrastar = centro, slider = raio, **pinça =
-   zoom da visualização**, que não altera a foto salva) e marcar até 6 **vasos
-   perilímbicos/episclerais** (a íris dilata na cirurgia — preferir vasos!). Tocar de novo
-   sobre um marco o remove. O eixo alvo só aparece aqui se já tiver vindo do planejamento.
-   O transferidor traz os graus de 10 em 10°, para conferir o alinhamento da foto.
-   **Detectar limbo** procura o limbo na foto e reposiciona o círculo; um aviso verde pede
-   a conferência e some quando o círculo é mexido à mão (se não achar, avisa em laranja e
-   o círculo fica onde estava). Toque em botão não cria marco, e um toque na foto é
-   arrasto **ou** marco, nunca os dois.
-3. **Planejamento e relatório** — com a **biometria** em mãos: eixo alvo (0–180°, passo
-   0,5°), incisão principal (0–359°), LIO e observações, tudo sobre a referência já
-   marcada. **Gerar relatório** produz uma imagem pré-operatória — paciente, olho, eixos,
-   LIO e a foto anotada (limbo, transferidor, marcos, eixo verde, incisão amarela) — para
-   compartilhar ou arquivar. A **largura do bisturi** (2,2 ou 2,4 mm) é escolhida aqui e
-   vale para todos os casos deste iPhone: é uma preferência do aparelho, não um dado do
-   caso, e não viaja no `.toricase`.
-4. **Cirurgia** — microscópio, paciente **deitado**. A referência aparece como fantasma
-   sobre o vídeo ao vivo; girar até os vasos coincidirem. Essa rotação absorve ciclotorção
-   + giro de montagem. O fantasma **não cobre a íris**: a foto é recortada num disco de
-   95 % do raio do limbo, porque na cirurgia a pupila está dilatada (a íris da foto não
-   casa mais) e é ali que ficam o cristalino e a capsulorrexe. Sobram a esclera com os
-   vasos e a borda do limbo; os marcos amarelos continuam inteiros. O transferidor límbico (ciano, com contorno escuro), o eixo alvo
-   (verde), a incisão (amarela) e o círculo de rexe acompanham o registro, com ajuste fino
-   de ±0,1° e ±1°. Sem planejamento salvo, o topo avisa **SEM EIXO — defina no
-   Planejamento**.
-   **Rastrear** (ligado por padrão, lembrado entre usos): o rastreio do limbo leva o
-   overlay junto quando o paciente move o olho — **posição e tamanho, não a rotação**, que
-   continua da mão ou do **Auto**. O botão diz o que está acontecendo: *Procurando olho*
-   (laranja), *Rastreando* (amarelo com o olho em movimento, verde parado). Com o olho
-   travado, arrastar e pinçar não movem o overlay (um aviso lembra disso e some em 5 s);
-   para ajustar à mão, desligue **Rastrear**.
-   **Confira o círculo**: o rastreio só leva o overlay enquanto o círculo travado tem
-   tamanho parecido (de 0,8 a 1,25) com o **tamanho de referência**: o último em que o
-   cirurgião pôs o overlay (pinça ou **Usar círculo**) ou, antes disso, a primeira trava
-   da tela. A conferência é feita a cada leitura. Se o tamanho destoa, o overlay fica
-   onde está, o círculo achado aparece **tracejado em laranja** e o botão **Usar círculo**
-   deixa o cirurgião decidir. Existe porque, com zoom alto, o limbo sai do quadro e o
-   melhor círculo que sobra é a **pupila**. Ao mexer no zoom do aparelho, o overlay e a
-   referência crescem ou encolhem junto com a imagem, e a volta do zoom devolve o mesmo
-   anel. Com zoom tão alto que o limbo não cabe na tela, o anel é desenhado menor que ele
-   e um aviso laranja diz isso. Girar a imagem com o **180°** mostra por 5 s um lembrete
-   para conferir de novo a rotação e o lado da incisão: a imagem vira e o overlay não.
-   **Foto**: o olho esconde e mostra a foto de referência; o controle ao lado gradua
-   quanto ela aparece, de 0 a 100 % (lembrado entre usos). O anel de graus e os eixos não
-   dependem dessa graduação e ficam sempre à vista.
-   **Gestos da mão** (0.3.13): um dedo arrasta o overlay; dois dedos abrem ou fecham para
-   mudar o tamanho (pinça) ou giram para mudar a rotação, e **dois dedos nunca arrastam**.
-   Num gesto misto vale só o movimento maior: girar não muda o tamanho do anel e pinçar
-   não mexe no eixo. Se o movimento menor chegou a entrar (os dedos pousam tremendo) e o
-   outro o ultrapassa, o menor é **desfeito na hora**: o eixo, ou o tamanho, volta ao
-   que era antes dele; ele pode recomeçar, do zero, se voltar a ser o maior. Um movimento
-   que já foi longe sozinho (o dobro do outro e pelo menos 9° ou 15 %) é de propósito e
-   fica: dá para girar e depois abrir sem tirar os dedos.
-   A pinça só começa depois de os dedos abrirem ou fecharem 3 %, e
-   segue dali sem salto; levar os dedos de volta para onde pousaram devolve o anel e o
-   eixo ao que eram. Um dedo pousado num botão ou controle **congela os gestos do
-   overlay**, sem aviso, até todos os dedos saírem da tela. Com **Rastrear** ligado e o
-   olho travado, o giro de dois dedos continua valendo. Uma pinça feita com o olho
-   travado **fica sem efeito até os dedos saírem**, mesmo que o rastreio perca o olho no
-   meio dela; a pinça seguinte vale normalmente.
-   **Incisão**: traço amarelo reto sobre o limbo, no meridiano do planejamento, **em
-   escala** com a largura do bisturi (2,2 ou 2,4 mm, trocável na própria tela), com um
-   batente em cada ponta. A escala supõe um limbo de 11,7 mm (ver Decisões técnicas).
-   A tela não apaga enquanto a captura ou a cirurgia estão abertas.
-   **Estabilizar**: usa o giroscópio para manter o overlay parado se o iPhone/microscópio
-   girar; o alinhamento visual é sempre a verdade, e qualquer ajuste manual re-zera a
-   referência do giro.
-   **Gravar** guarda no caso o que o app fez: a rotação aplicada, se o **Auto** (registro
-   dos vasos) foi aceito e com que confiança, e se o giroscópio estava ligado. O passo 4
-   passa a marcar concluído e essas covariáveis saem no CSV da validação junto com o pós-op.
-5. **Resultado pós-operatório** — lâmpada de fenda, pupila **dilatada**, marcas da LIO
-   visíveis: o **eixo final da LIO** (0–180°, passo 0,5°, com botões finos), a **marca
-   manual** (caneta/Mendez) se a cirurgia também foi marcada assim, o **cilindro residual**
-   da refração (passo 0,25 D), data e observações. O painel ao lado mostra ao vivo o
-   **desvio app → LIO** — a menor rotação entre o eixo alvo e o final, no círculo de 180°
-   (175° → 3° é 8°, não 172°) — verde até 3°, com a perda estimada do efeito tórico
-   (≈ 3,3 %/°). O passo só abre depois que o eixo alvo existe no planejamento. É o registro
-   de validação: a tela inicial soma os casos com resultado (média ± DP do desvio, fração
-   ≤ 3°, fração com cilindro ≤ 0,50 D) e exporta tudo em CSV.
-
-Na tela inicial há ainda o **Modo livre**: transferidor e eixo alvo por slider, sem foto
-de referência — um anel de Mendez digital para conferência rápida.
-
-## Decisões técnicas (da pesquisa)
-
-- Câmera **wide 1x forçada** (`.builtInWideAngleCamera`) — as outras lentes ficam fora
-  do eixo óptico do adaptador. Zoom digital inicial 1,5× para recortar o campo circular.
-- **Trava AE/AF** (e o porquê): o reflexo vermelho coaxial numa cena escura engana o
-  auto-exposição — travar antes de capturar/operar.
-- Preview, foto e quadros de vídeo recebem o mesmo ângulo de rotação da interface, para
-  que o que o cirurgião vê, o que é salvo e o que o registro automático analisa estejam
-  sempre na mesma orientação.
-- **Limbo automático**: procura o círculo em que o brilho mais sobe de dentro para fora
-  (íris escura → esclera clara), medido só nos arcos laterais de ±40° (3 h e 9 h), onde a
-  pálpebra não cobre; depois ajusta um círculo aos pontos da borda. Roda em imagem cinza
-  reduzida (160 px de largura no vídeo, 400 px na foto). O rastreio só trava depois de 2
-  detecções seguidas do mesmo alvo e segura a trava por 2 falhas (uma piscada). Quadro de
-  vídeo com mais de 0,5 s não serve: câmera parada ou interrompida conta como falha e
-  solta a trava. Resultado
-  com contraste baixo, ou com a borda vista de um lado só, é recusado, e o círculo fica
-  onde estava. Testado só com olhos desenhados.
-- **Trava retida na cirurgia** (`TrackedPlacementGate`, `SurgeryOverlayPlacement`): o
-  detector acha o melhor círculo do quadro e não sabe dizer se é o limbo ou a pupila
-  quando só um dos dois aparece. Por isso a tela de cirurgia guarda um **tamanho de
-  referência** e compara com ele o círculo travado **a cada leitura**; o que sai da faixa
-  de 0,8 a 1,25 fica retido até o cirurgião aceitar. Só mudam a referência a primeira
-  trava, a pinça, o **Usar círculo** e o zoom do próprio app. O rastreio usa a mesma
-  faixa para decidir se duas leituras são do mesmo alvo, então a pupila mais dilatada
-  (0,77 do limbo) não é mais misturada com o limbo. O raio verdadeiro do overlay
-  acompanha o zoom sem limite, para a volta devolver o mesmo anel; só o **desenho** para
-  em 600 pt de raio. Limites: a regra olha **só o tamanho** (um círculo errado de tamanho
-  parecido passa, e uma pupila acima de ~0,8 do limbo também); a **primeira** trava ao
-  abrir a tela entra sem comparação, porque o overlay ainda não tem tamanho em que
-  confiar; e o app só sabe do zoom **do aparelho** — um aumento dado no microscópio muda
-  o tamanho do olho na tela e cai, corretamente, em *Confira o círculo* (em degrau, na
-  hora; contínuo, depois de ~25 %). O giro de **180°** não gira o registro junto: a tela
-  só lembra de conferir.
-- **Gestos da mão na cirurgia** (`HandGestureLayer`, `HandTouches`,
-  `OverlayHandGestures`, `LayerFingers`): até a 0.3.12 a tela usava os gestos prontos do
-  SwiftUI, com arrasto, pinça e giro combinados num gesto só, preso à tela inteira.
-  Depois de uma pinça em que os dedos não giravam, esse gesto ficava ocupado: o arrasto
-  seguinte, o seletor da incisão e os controles deslizantes paravam de responder até um
-  toque num botão comum. Visto no simulador com iOS 26, também na 0.3.12; **no aparelho
-  não foi conferido**. Agora uma camada transparente, embaixo dos controles, só recebe
-  os dedos do iOS. Uma peça diz que gesto é (`HandTouches`), outra o que ele faz com o
-  overlay (`OverlayHandGestures`), e as duas são testadas sem tela. A leitura recomeça
-  do zero toda vez que os dedos saem. Regras: dois dedos nunca arrastam; no gesto misto
-  só o movimento maior age (abertura dos dedos em fração contra giro em radianos), para
-  um giro não mudar o tamanho de referência da trava retida; o que os dedos andam até o
-  gesto começar fica de fora como faixa morta, igual para os dois lados, para dedos de
-  volta darem overlay de volta; a pinça começa a partir de
-  3 %; a mão percebe sozinha quando o rastreio, o zoom, o **Auto** ou um botão de ajuste
-  mexeu no overlay no meio do gesto, e recomeça de onde ele está. Limites: a ligação
-  entre a camada e a tela (a entrega dos toques pelo iOS e `SurgeryView.handle`) não tem
-  teste automático, só a prova no simulador; a camada só fica sabendo de um dedo num
-  controle quando um dedo **dela** se mexe; o movimento que entra por engano no pouso
-  aparece por um instante antes de ser desfeito (nas pinças gravadas, o eixo chegou a
-  4,9° por menos de 0,1 s e voltou a zero); um ajuste pequeno, abaixo de 9° ou 15 %,
-  seguido no mesmo toque de um movimento maior do outro tipo é tratado como resto e
-  desfeito, **inclusive um giro fino de 2° ou 3° se os dedos se afastarem mais que isso
-  ao sair do vidro** (não medido: para o ajuste fino há os botões de ±0,1° e ±1°); um
-  giro que recomeça depois de desfeito desconta o que os dedos já tinham girado (num
-  giro gravado de 78°, o overlay girou 49°); uma pinça que começa sem o rastreio e é
-  desfeita depois de ele travar o olho não é desfeita; um giro pequeno
-  (1 a 1,5°) com os dedos fechando na mesma medida pode demorar a começar; uma pinça de
-  propósito, mesmo pequena, ainda muda o tamanho de referência; **abrir a pinça depois
-  de um giro grande, no mesmo toque, só vale se a abertura passar do giro** (depois de
-  girar 40°, abrir 58 % não mudou o tamanho: seria preciso passar de 70 %; tirar os dedos
-  e pinçar de novo funciona); o giro à mão desconta o que os dedos giram até ele começar
-  (de 6° a 8° de dedo saíram 1,6° a 5,3° no overlay), então o ajuste fino é pelos botões;
-  e os números da regra foram escolhidos numa sessão de 40 gestos e conferidos numa
-  segunda, de 14 toques, no mesmo aparelho e pela mesma mão (iPhone 12 Pro, 2026-12-21):
-  falta outra mão e o microscópio.
-- **Diário dos gestos** (só na versão de desenvolvimento): enquanto o cirurgião mexe no
-  overlay, o app anota num arquivo interno (`Library/Application Support/Diagnostico/gestos.csv`)
-  onde os dedos estão, que aviso de gesto saiu e como o anel e o giro ficaram. Serve para
-  medir com dedos de verdade o que os testes só simulam. Não guarda dado de paciente, não
-  aparece no app Arquivos e a versão de entrega não grava nada. Lê-se no Mac com
-  `xcrun devicectl device copy from --domain-type appDataContainer`.
-- **Incisão em escala**: o app não mede milímetros; converte a largura do bisturi em
-  ângulo sobre o limbo supondo um diâmetro branco a branco de **11,7 mm** (média de
-  adultos em Rüfer et al., *Cornea* 2005). Num olho de 10,8 ou 12,6 mm o traço fica até
-  uns 8 % mais comprido ou mais curto que o corte real. O **meridiano** da incisão não
-  depende dessa suposição.
-- CoreMotion com referência `.xArbitraryZVertical` (sem magnetômetro — centro cirúrgico
-  tem metal demais). Com a câmera para baixo, a gravidade não informa rotação em torno
-  do eixo óptico; a estabilização usa o **twist** (rotação em torno do eixo da câmera,
-  por quaternion relativo a um baseline), com re-zero automático a cada ajuste manual.
-- Toggles de segurança física: **180°** (inversão óptica do beam splitter) e inversão de
-  sinal do horizonte/giro — verificáveis visualmente no aparelho.
-- Dados no aparelho: `Documents/cases.json` e JPEGs em `Documents/references/`. O app não
-  faz nenhuma chamada de rede (não há `URLSession` nem CloudKit no código). O caso só sai
-  do iPhone quando o cirurgião exporta — AirDrop/folha de compartilhamento (local) ou
-  iCloud Drive, que coloca o arquivo, com a foto do olho, num servidor da Apple. Escolha
-  consciente sob LGPD.
-
-## Estado ideal (ISA resumido)
-
-| Critério | Estado |
+| On screen | Meaning |
 |---|---|
-| Compila para o simulador (olho sintético) | ✅ verificado 2026-12-03 (`BUILD SUCCEEDED`, Xcode 27.2, iPhone 17 Pro) |
-| Testes de unidade | ✅ 74/74 passando (2026-12-03, Xcode 27.2) |
-| Bundle reporta a versão do projeto (`CFBundleShortVersionString`) | ✅ verificado 2026-12-03 — o app compilado reporta 0.3.13 no simulador (`Info.plist` do bundle); o iPhone 12 Pro reporta 0.3.12, a versão instalada (`devicectl device info apps`) |
-| Recusa registro com rotação fora da janela de busca | ✅ verificado — 137 casos de borda, todos com confiança baixa |
-| Caso mínimo (nome + olho); eixo só no planejamento | ✅ implementado |
-| Fluxo em 5 passos: referência → marcação → planejamento → cirurgia → resultado pós-op | ✅ implementado |
-| Registro de validação por caso (passo 5): desvio no círculo de 180°, resumo na tela inicial, CSV | ✅ verificado 2026-12-03 — 5 testes (desvio, resumo, CSV, transferência, casos antigos) e simulador com `-demo-outcome` |
-| Cirurgia gravada no caso (passo 4, **Gravar**): rotação aplicada, Auto aceito com confiança, giroscópio; oito colunas no CSV | ✅ verificado 2026-12-03 — testes (transferência, casos antigos, resumo, CSV) e simulador: Auto +8,0° (r=0,76) → Gravar → `cases.json` com `intraop` |
-| Instalação e execução em iPhone 12 Pro (lâmpada) | ✅ v0.3.12 instalada e aberta 2026-12-03 por `devicectl` (pareamento + `xcodebuild -destination generic/platform=iOS -allowProvisioningUpdates`; processo em execução confirmado por `device info processes`); a primeira abertura exigiu confiar o perfil do desenvolvedor em Ajustes › Geral › VPN e Gerenciamento de Dispositivo; assinatura gratuita vence em 2026-12-10 (as reinstalações de 2026-12-03 não renovaram o prazo) |
-| Instalação em iPhone 14 Pro (microscópio) | ⚠️ **parado na v0.3.5** — sem a correção da janela; assinatura também vencida; **reinstalar** |
-| Orientação da câmera acompanha a interface | ✅ verificado em hardware |
-| Estabilização por twist no eixo da câmera | ✅ verificado em hardware — overlay fica parado ao girar o iPhone |
-| Transferência de caso entre iPhones (AirDrop e iCloud Drive) | ✅ verificada em campo, consultório → centro cirúrgico |
-| Cópia do `.toricase` em `Documents/Inbox` apagada depois da importação; original do Importar intocado | ✅ verificado 2026-12-03 — teste de unidade (Inbox some; `InboxOld` e raiz ficam) |
-| Foto de referência nivelada por gravidade, com trava de ±30° | ✅ implementado no app |
-| Relatório pré-operatório como imagem compartilhável | ✅ implementado |
-| Zoom por pinça na marcação | ✅ implementado |
-| Cruz de meridianos 0–180°/90–270° (captura + cirurgia) | ✅ implementado |
-| Anel de graus de 10 em 10° na captura e na marcação | ✅ verificado 2026-12-03 no simulador (olho sintético) |
-| Rastreio do limbo ao vivo na captura; limbo detectado no disparo; botão **Detectar limbo** | ✅ verificado 2026-12-03 — 22 testes com olhos desenhados (pálpebra, ruído, pupila dilatada, quadro sem olho, câmera que para de entregar quadros) e simulador: o anel trava no olho deslocado, segue quando ele se move, e o círculo da marcação nasce no limbo |
-| Marco de vaso só nasce de toque na foto (não de botão nem de arrasto curto) | ✅ verificado 2026-12-03 no simulador |
-| Cirurgia: o rastreio do limbo leva o overlay (posição e tamanho) quando o olho se move; **Rastrear** mostra o estado (0.3.13) | ✅ verificado 2026-12-03 — testes do estado do botão e do encaixe na tela, e simulador (olho sintético): o anel cai no limbo, segue o olho deslocado, também com o 180° ligado; arrasto de um dedo com o olho travado não move o overlay e o aviso some em 5 s. ⚠️ **não verificado** em olho real nem no aparelho; a rotação não é rastreada |
-| Cirurgia: trava de outro tamanho fica retida (**Confira o círculo** / **Usar círculo**) e o overlay acompanha o zoom do aparelho (0.3.13) | ✅ verificado 2026-12-03 — 11 testes da regra (primeira trava, piscada, pupila de 0,65 do limbo, degrau de 1,6×, alvo que cresce, aceite, tamanho posto à mão) e 4 do zoom; simulador: a ~2,7× o limbo sai do quadro, o rastreio trava na pupila, o anel **continua no limbo**, a pupila ganha o tracejado laranja e **Usar círculo** leva o overlay; ao voltar o zoom sem aceitar, o overlay retoma o limbo sozinho. Antes desta regra o overlay inteiro encolhia para a pupila com o botão em verde. ⚠️ limites em Decisões técnicas; **não verificado** em olho real |
-| Cirurgia: foto de referência graduável de 0 a 100 %; anel ciano e eixos com contorno escuro, sempre visíveis (0.3.13) | ✅ verificado 2026-12-03 no simulador — com a foto em 100 % o anel, o eixo verde e a incisão continuam legíveis; a graduação é lembrada entre usos. ⚠️ **não verificado** sob a luz do microscópio |
-| Incisão principal em amarelo, em escala com o bisturi de 2,2 ou 2,4 mm, na cirurgia, na marcação e no relatório (0.3.13) | ✅ verificado 2026-12-03 — testes da geometria (meio-ângulo, pontas, rótulos) e simulador: 2,4 mm desenha um traço mais comprido que 2,2 mm e o topo mostra *Incisão: 120° · 2,4 mm*. ⚠️ a escala supõe limbo de 11,7 mm (erro de até ~8 %); **não conferida** contra um bisturi real |
-| Tela não apaga na captura nem na cirurgia (0.3.13) | ⚠️ implementado, **não verificado** — o simulador não apaga a tela; conferir no aparelho |
-| Cirurgia: gestos da mão numa camada própria; a pinça não prende mais o arrasto, o seletor da incisão nem os controles (0.3.13) | ✅ verificado 2026-12-04 — 84 testes das peças (43 da leitura dos dedos, 31 do efeito no overlay, 6 da contagem de dedos, 4 do reconhecedor) e simulador: pinça sem girar → trocar a incisão para 2,4 mm → arrastar o anel → mexer no zoom, tudo responde; giro de 20° muda a rotação e **não** o tamanho do anel; dois dedos andando juntos não arrastam; com um dedo num controle o outro não move o anel, e o arrasto volta depois de todos saírem; com **Rastrear** ligado, arrasto mostra o aviso, pinça não faz nada e o giro gira; deslizar da borda esquerda não sai da tela; os botões respondem depois da pinça. A tela de marcação, que não usa giro, não trava depois da pinça. ⚠️ o travamento só foi visto no simulador (iOS 26); **nada disso foi conferido no aparelho**; no simulador os dedos chegam em passos largos (5° por leitura), então a perda no começo do giro aparece maior do que num dedo de verdade |
-| Leituras independentes dos gestos da 0.3.13 (revisores que não escreveram o código, um cético tentando derrubar cada achado, e teste por mutação: trocar uma linha do código e ver se algum teste percebe) | ✅ três rodadas, 2026-12-03 e 04 — 6 achados confirmados em cada. Corrigidos com teste que falhava antes: dedo num controle deixava a pinça recomeçar; um giro mexia no tamanho de referência da trava; o **Auto** no meio de um giro era desfeito pelo movimento seguinte; e, na terceira, o que o gesto engolia antes de começar não voltava com os dedos (abrir 4 % e voltar deixava o anel 4 % menor, e girar 8° e voltar depois de uma pinça deixava o eixo 5,8° para o lado contrário). Por decisão de regra, também corrigido: uma pinça ignorada pelo rastreio voltava a valer se o olho era perdido com os dedos no vidro, e trocava o tamanho de referência; agora ela fica sem efeito até os dedos saírem. Os dois pontos que ficaram abertos foram medidos no iPhone 12 Pro em 2026-12-21 (diário de gestos, 40 gestos de dois dedos) e corrigidos: um tremor de giro no pouso deixava a pinça girar o eixo (até 34° no meio do gesto; em 4 gestos o eixo terminou 2° a 11° fora), e fechar os dedos antes de girar encolhia o anel. Agora o movimento que é ultrapassado pelo outro é desfeito na hora. Uma leitura independente da primeira versão desta correção (2026-12-21) achou 4 pontos, e 3 foram corrigidos com teste: uma pinça que parava em 1,5 vez ainda deixava o eixo 11,8° fora (a regra esperava a pinça chegar ao dobro do giro); desfazer depois de o Auto mexer no giro aplicava uma rotação que ninguém fez; e o desfazer liberava cedo demais a pinça que o rastreio tinha ignorado. O quarto ficou como limite conhecido (pinça começada sem rastreio e desfeita com ele travado). Refeitos com a regra final numa cópia da conta fora do app, os 40 gestos terminam sem o resto: nas 32 pinças o eixo termina em 0°, e nos 8 giros o tamanho não muda. ✅ verificado no iPhone 12 Pro em 2026-12-21, com gestos novos e o rastreio desligado (14 toques de dois dedos, lidos do diário): em 7 pinças, de 1,06 a 2,5 vezes, o eixo não saiu de 0,00° do começo ao fim, com a linha dos dedos girando até 16,5°; em 11 giros (de 6° a 40° de dedo) o tamanho do anel não mudou, e o giro ficou onde os dedos o deixaram. ⚠️ a regra final não passou por nova leitura independente; e girar e depois abrir no mesmo toque não mudou o tamanho (ver os limites em Decisões técnicas) |
-| Giro de 180° lembrado entre usos, um para a captura e outro para a cirurgia (0.3.12) | ✅ verificado 2026-12-03 no simulador, nas duas telas: ligado, app encerrado e reaberto, continua ligado (na captura o anel segue o olho girado). No iPhone 12 Pro a 0.3.12 está instalada; **falta conferir na tela do aparelho** |
-| Imagem espelhada pela ótica (esquerda e direita trocadas) | ✅ lâmpada de fenda: **não espelha** — conferido em campo pelo Dr. Thiago em 2026-12-03 (texto impresso fica legível com o 180° ligado), então ali o giro de 180° basta. ⚠️ Microscópio: **não verificado**. O app não tem controle de espelho; se alguma ótica espelhar, o eixo 30° vira 150° e isso precisa ser tratado em toda a cadeia (tela, foto salva, rastreio, registro) antes do uso |
-| Segunda leitura independente do caminho do aparelho (só código, sem executar) | ✅ feita 2026-12-03 — nenhum defeito crítico; dois achados corrigidos: anel verde sobre quadro parado (com teste que falhava antes e passa agora) e disparador que podia ficar preso se a foto não voltasse (sem teste próprio; no simulador o disparo continua salvando e abrindo a marcação) |
-| Zoom inicial de 1,5× aplicado na câmera real | ⚠️ corrigido na 0.3.11, **não verificado no aparelho** — até a 0.3.10 o mostrador abria em 1,5×, mas a câmera só recebia o zoom quando o controle era tocado (o valor era definido antes de a câmera existir). Agora o zoom pedido é entregue assim que a câmera fica pronta: 2 testes, um deles falhava antes da correção. Falta ver na tela do iPhone se a captura já abre aproximada |
-| Ícone próprio gerado por código (`Tools/GenerateAppIcon.swift`) | ✅ compilado no bundle |
-| Horizonte por gravidade na lâmpada de fenda, com paciente | ⚠️ **não verificado** |
-| Auto-registro em olho real (vasos de esclera de verdade) | ⚠️ **não verificado** — só olho sintético |
-| Rastreio e detecção do limbo em olho real, na lâmpada de fenda | ⚠️ **não verificado** — só olho sintético; o caminho da câmera real nunca rodou. A conferir no aparelho: se o quadro de vídeo cobre o mesmo campo que a imagem na tela, o encaixe do anel quando a imagem 4:3 deixa faixas pretas (a conta tem teste, a tela nunca foi vista), aquecimento e fluidez no iPhone 12 Pro, e a luz da lâmpada de fenda |
-| Olho virtual de bancada (`Tools/olho-virtual.html`): olho desenhado na tela do Mac, para apontar o iPhone e testar sem paciente | ✅ verificado 2026-12-03 **sem câmera** — imagens da página passadas pelo detector de limbo e pelo registro de vasos do app (mesmo código, compilado no Mac): limbo achado a menos de 1 px do desenhado, no centro e fora dele; giro de +10° lido como 9,99°, de −7,5° como −7,37°, de +10° com a imagem de cabeça para baixo como 10,01° e de +10° com pálpebras 35 % fechadas como 9,96°; olho fechado, nenhum limbo. Piscar a cada 1 s medido na página: uma piscada a cada 1000 ms, parando ao desligar ou zerar. ⚠️ **não verificado** com o iPhone apontado para a tela (foco, reflexo, listras e cintilação da tela) |
-| Toggle 180° na ótica real do microscópio | ⚠️ implementado, **não verificado** na ótica |
-| Deriva do giroscópio ao longo de uma cirurgia | ⚠️ **não medida** |
-| Validação clínica vs marcação manual (≥ 40 olhos) | ⏳ pendente — 0 olhos registrados; o app agora coleta (passo 5) e exporta o CSV, protocolo no rodapé |
+| **Rastrear** | Track: the ring follows the eye |
+| *Procurando vasos* / *Rastreando* | Looking for vessels / Tracking |
+| *Confira o círculo* / **Usar círculo** | Check the circle / Use circle |
+| **Auto** | Automatic vessel registration |
+| **Detectar limbo** | Detect limbus |
+| **Foto** | Reference photo: show, hide, opacity |
+| **Incisão** | Incision |
+| **Estabilizar** | Stabilize with the gyroscope |
+| **Gravar** | Save the surgery to the case |
+| **Gerar relatório** | Generate report |
+| **Modo livre** | Free mode, without a case |
 
-Desde a 0.3.8 o `Info.plist` gerado pelo XcodeGen lê `$(MARKETING_VERSION)` e
-`$(CURRENT_PROJECT_VERSION)` dos build settings (até a 0.3.7 ficava fixo em **1.0**, com
-a versão real só na mensagem do commit). O mesmo `project.yml` declara que o `.toricase`
-é importado por cópia (`LSSupportsOpeningDocumentsInPlace = false`), que é o que o
-código faz: lê o arquivo uma vez e grava o caso e a foto no próprio armazenamento.
+A case starts with the minimum: **name (or initials) and eye (OD/OE, right/left)**. No axis is
+asked for before biometry. Inside the case there are five steps:
 
-## Registro automático (v2)
+1. **Reference photo**: slit lamp, patient **seated**, head well supported, distance fixation,
+   pupil **not dilated**. Gravity records the true horizon at the moment of the shot and the
+   photo is saved already leveled (objective 0–180° meridian, even with the iPhone slightly
+   rotated in its mount). **±30° limit**: beyond that the reading is considered bad and the
+   photo is saved without rotation instead of coming out crooked. If the iPhone is lying too
+   flat for gravity to tell the horizon, a red warning appears on screen.
+   In the same panel: zoom (starts at 1.5×), AE/AF lock, 180° rotation (for optics that
+   deliver the image upside down; the choice is remembered), horizon sign inversion and
+   **Rastrear**. Over the video there is a **degree ring** (a number every 10°, 0–180° scale on
+   both sides), already rotated by the leveling to show the meridian that will be saved. With
+   **Rastrear** on (default), the app looks for the limbus in the video and the ring follows
+   the eye: yellow while moving, green when still. Until it finds the eye, or with tracking
+   off, a fixed white guide stays in the center. If the camera stops delivering images, the
+   ring lets go instead of staying green over a frozen frame. At the shot, the limbus is
+   searched for again in the leveled photo and the marking circle starts on top of it.
+   After the shot the app goes straight to marking.
+2. **Marking**: adjust the limbus circle (drag = center, slider = radius, **pinch = view
+   zoom**, which does not change the saved photo) and mark up to 6 **perilimbal/episcleral
+   vessels** (the iris dilates in surgery, so prefer vessels!). Tapping a landmark again
+   removes it. The target axis only shows here if it already came from the plan.
+   The protractor has degrees every 10°, to check the alignment of the photo.
+   **Detectar limbo** looks for the limbus in the photo and repositions the circle; a green
+   notice asks you to check it and disappears when the circle is moved by hand (if nothing is
+   found, it says so in orange and the circle stays where it was). Tapping a button does not
+   create a landmark, and a touch on the photo is a drag **or** a landmark, never both.
+3. **Planning and report**: with the **biometry** in hand: target axis (0–180°, 0.5° steps),
+   main incision (0–359°), IOL and notes, all on top of the reference already marked.
+   **Gerar relatório** produces a preoperative image (patient, eye, axes, IOL and the annotated
+   photo with limbus, protractor, landmarks, green axis and yellow incision) to share or
+   archive. The **keratome width** (2.2 or 2.4 mm) is chosen here and applies to every case on
+   this iPhone: it is a device preference, not case data, and does not travel in the
+   `.toricase`.
+4. **Surgery**: microscope, patient **supine**. The reference appears as a ghost over the live
+   video; rotate it until the vessels match. That rotation absorbs cyclotorsion + mounting
+   rotation. The ghost **does not cover the iris**: the photo is cut out by a disc of 95% of
+   the limbus radius, because in surgery the pupil is dilated (the iris in the photo no longer
+   matches) and that is where the lens and the capsulorhexis are. What remains is the sclera
+   with its vessels and the limbal edge; the yellow landmarks stay whole. The limbal
+   protractor (cyan, with a dark outline), the target axis (green), the incision (yellow) and
+   the rhexis circle follow the registration, with fine adjustment of ±0.1° and ±1°. Without a
+   saved plan, the top bar warns **SEM EIXO — defina no Planejamento** (no axis, set it in
+   planning).
+   **Rastrear** (on by default, remembered between uses): limbus tracking carries the overlay
+   along when the patient moves the eye. It carries **position and size, not rotation**, which
+   stays with the hand or with **Auto**. With a reference photo, the ring only follows the
+   circle whose surrounding **vessels are the ones in the photo**: a dilated pupil may have
+   the sharpest edge in the image and still does not fool it. The button says what is going
+   on: *Procurando vasos* (orange), *Rastreando* (yellow while the eye moves, green when
+   still). The vessels have to match within 15° of the ring's current rotation, the same
+   window as **Auto**; after about 10 readings without a match, a notice asks you to put the
+   ring on the limbus and rotate it until the photo coincides. **Without confirmation the ring
+   stays where the surgeon put it.** With the eye locked, dragging and pinching do not move the
+   overlay (a notice says so and disappears in 5 s); to adjust by hand, turn **Rastrear** off.
+   **Without a photo** (free mode, or a photo with no usable vessels), size is what counts:
+   tracking only looks for a circle of the size the surgeon gave the ring, by pinching or with
+   **Usar círculo**. Before that, whatever it finds is shown as a **dashed orange circle** and
+   the ring does not move: this is *Confira o círculo*. Tap **Usar círculo** only if it is the
+   limbus, because it may be the **pupil**. When the device zoom changes, the overlay and the
+   reference grow or shrink with the image, and zooming back restores the same ring. With zoom
+   so high that the limbus does not fit on screen, the ring is drawn smaller than the limbus
+   and an orange notice says so. Rotating the image with **180°** shows a 5 s reminder to check
+   the rotation and the side of the incision again: the image turns and the overlay does not.
+   **Foto**: the eye icon hides and shows the reference photo; the control next to it sets how
+   visible it is, from 0 to 100% (remembered between uses). The degree ring and the axes do not
+   depend on that setting and are always visible.
+   **Hand gestures** (0.3.13): one finger drags the overlay; two fingers open or close to
+   change the size (pinch) or turn to change the rotation, and **two fingers never drag**.
+   In a mixed gesture only the larger movement counts: rotating does not change the ring size
+   and pinching does not touch the axis. If the smaller movement got in (fingers shake as they
+   land) and the other one overtakes it, the smaller one is **undone on the spot**: the axis,
+   or the size, goes back to what it was before; it can start over, from zero, if it becomes
+   the larger one again. A movement that has already gone far on its own (twice the other and
+   at least 9° or 15%) is deliberate and stays. **Rotate and then open, without lifting the
+   fingers**: once the rotation has stopped, opening or closing by 15% (and twice whatever the
+   fingers rotate along with it) already counts as a pinch, even if smaller than the rotation;
+   it comes in without a jump. **Open and then rotate** works the same way: once the pinch has
+   stopped, turning about 9° already counts as a rotation. That rotation shows on screen, but
+   it **only stays if the fingers pause for a moment before lifting**; if they lift without
+   pausing, it is the hand turning as it leaves the glass, and the axis goes back to where it
+   was. **What counts is what was on screen when the fingers stopped**: a gesture that has
+   already passed 9° or 15% and in which the fingers stopped is no longer undone by what comes
+   next. The second gesture of a touch counts from where the fingers were resting, and going
+   back over where they had already been does not count.
+   A pinch only starts after the fingers open or close by 3%, and continues from there without
+   a jump; bringing the fingers back to where they landed returns the ring and the axis to what
+   they were. A finger resting on a button or control **freezes the overlay gestures**, without
+   a notice, until all fingers leave the screen. With **Rastrear** on and the eye locked, the
+   two-finger rotation still works, and whoever rotates twice as much as they opened the
+   fingers does not need to pause before lifting. A pinch made with the eye locked **has no
+   effect until the fingers lift**, even if tracking loses the eye halfway through; the next
+   pinch works normally.
+   **Incisão**: a straight yellow line over the limbus, at the planned meridian, **to scale**
+   with the keratome width (2.2 or 2.4 mm, switchable on the same screen), with a cap at each
+   end. The scale assumes an 11.7 mm limbus (see [Technical decisions](#technical-decisions-from-the-research)).
+   The screen does not turn off while capture or surgery is open.
+   **Estabilizar**: uses the gyroscope to keep the overlay still if the iPhone/microscope
+   rotates; the visual alignment is always the truth, and any manual adjustment re-zeroes the
+   rotation reference.
+   **Gravar** saves to the case what the app did: the rotation applied, whether **Auto**
+   (vessel registration) was accepted and with what confidence, and whether the gyroscope was
+   on. Step 4 is then marked as done, and these covariates go into the validation CSV along
+   with the postoperative data.
+5. **Postoperative result**: slit lamp, pupil **dilated**, IOL marks visible: the **final IOL
+   axis** (0–180°, 0.5° steps, with fine buttons), the **manual mark** (ink/Mendez) if the
+   surgery was also marked that way, the **residual cylinder** of the refraction (0.25 D
+   steps), date and notes. The panel next to it shows live the **app → IOL deviation**, the
+   smallest rotation between the target and final axes on the 180° circle (175° → 3° is 8°, not
+   172°), green up to 3°, with the estimated loss of toric effect (≈ 3.3%/°). The step only
+   opens once the target axis exists in the plan. This is the validation record: the home
+   screen aggregates the cases with a result (mean ± SD of the deviation, fraction ≤ 3°,
+   fraction with cylinder ≤ 0.50 D) and exports everything to CSV.
 
-Fluxo na cirurgia: alinhe o círculo ao limbo (arrastar + pinça), depois toque em
-**Auto** — o botão só existe quando o caso tem foto de referência. O algoritmo
-(`VesselRegistration.swift`, sem dependências externas):
+The home screen also has **Modo livre**: protractor and target axis by slider, without a
+reference photo. It is a digital Mendez ring for a quick check.
 
-1. amostra um anel de 1,08–1,40× o raio do limbo nas duas imagens;
-2. converte o padrão de vasos numa assinatura angular de 360 bins
-   (resposta "vermelhidão" R − (G+B)/2, normalizada por anel contra iluminação);
-3. correlaciona as assinaturas numa janela de **±15°** ao redor da rotação atual
-   (a ciclotorção publicada chega a ±12°) com refinamento subgrau;
-4. aplica a rotação só se a confiança for média/alta; senão avisa e mantém o manual;
-5. **pico na borda da janela ⇒ confiança baixa, sempre.** Se a ciclotorção real cai
-   fora dos ±15°, o pico encosta no limite e o número devolvido seria a borda, não um
-   casamento: um caso medido daria **42,5° de erro aplicado em verde**. Acima de 15°
-   não é ciclotorção fisiológica — é montagem girada ou círculo mal posto —, então a
-   resposta honesta é recusar e pedir ajuste manual.
+## Technical decisions (from the research)
 
-O algoritmo resolve **só a rotação** — centro e escala continuam por conta do cirurgião.
-O ajuste manual é a verdade final; Auto é um assistente, como no VERION. Os testes de
-unidade (`ToricAlignTests`) exigem recuperar rotações conhecidas de −12° a +12° com erro
-≤ 0,75°, acertar com a janela de busca deslocada (centro em +6° para um olho a +9°),
-devolver `nil` — não um palpite — em imagem sem textura, recusar toda rotação fora da
-janela (137 casos de borda) e continuar aceitando registros bons dentro dela.
+- **Forced 1x wide** camera (`.builtInWideAngleCamera`): the other lenses sit off the optical
+  axis of the adapter. Initial digital zoom of 1.5× to crop the circular field.
+- **AE/AF lock** (and why): the coaxial red reflex in a dark scene fools auto-exposure, so lock
+  it before capturing/operating.
+- Preview, photo and video frames get the same rotation angle from the interface, so that what
+  the surgeon sees, what is saved and what the automatic registration analyzes are always in
+  the same orientation.
+- **Automatic limbus**: looks for the circle where brightness rises the most from inside out
+  (dark iris → light sclera), measured only on the lateral ±40° arcs (3 and 9 o'clock), where
+  the eyelid does not cover; then it fits a circle to the edge points. It runs on a reduced
+  gray image (160 px wide for video, 400 px for the photo). Tracking only locks after 2
+  consecutive detections of the same target and holds the lock through 2 misses (a blink). A
+  video frame older than 0.5 s is no good: a stopped or interrupted camera counts as a miss and
+  releases the lock. A result with low contrast, or with the edge seen on one side only, is
+  rejected, and the circle stays where it was. Tested only on drawn eyes.
+- **Limbus by its vessels** (`LimbusVesselLocator`, `LimbusReader`): on the iPhone, tracking
+  jumped back and forth between the limbus and the edge of the dilated pupil (seen on
+  2026-12-22). The detector picks the edge with the most contrast, and the pupil's is sharp
+  while the limbus is a soft transition. Now the vessels say **which** circle it is and the
+  edge says **where** it runs: each candidate circle becomes a signature of 360 values, as in
+  Auto, made only of the **thin streaks** of red (eyelid, iris and shadow are wide and are
+  removed first); the best one is placed on the dark→light transition found there, and the
+  vessels are checked again on that circle. The rotation that comes out of the calculation is
+  only a check: it **does not rotate the overlay**. Measured on drawn eyes that took no part in
+  any tuning (1,296 readings): **no circle off the limbus**; confirmed in 143 of 144 with a
+  good image, 138 of 144 with the vessels 50% faded and 81 of 144 with 80%; with no vessels, or
+  with another person's eye, none. Limits: **none of these numbers comes from a real eye**;
+  vasoconstrictor drops, blood or a lid speculum may prevent confirmation; and tracking **does
+  not verify the patient's identity**.
+- **What moves the ring** (`TrackedPlacementGate`, `SurgeryOverlayPlacement`): a circle
+  confirmed by its vessels carries the overlay, whatever its size (a magnification step on the
+  microscope, for example). Without that confirmation, the screen compares the locked circle,
+  **at every reading**, with the **reference size**; anything outside the 0.8 to 1.25 range is
+  held until the surgeon accepts it, and so is the first lock, because nobody has said yet what
+  size the limbus is. Only a confirmed limbus, a pinch, **Usar círculo** and the app's own zoom
+  change the reference. Tracking uses the same range to decide whether two readings are of the
+  same target. The true radius of the overlay follows the zoom without a limit, so that zooming
+  back restores the same ring; only the **drawing** stops at a 600 pt radius. Limits without a
+  photo: the rule looks **only at size** (a wrong circle of similar size gets through), and the
+  app only knows about the **device's** zoom: after a magnification change on the microscope the
+  ring has to be adjusted again. The **180°** rotation does not rotate the registration along
+  with it: the screen only reminds you to check.
+- **Hand gestures in surgery** (`HandGestureLayer`, `HandTouches`,
+  `OverlayHandGestures`, `LayerFingers`): up to 0.3.12 the screen used SwiftUI's built-in
+  gestures, with drag, pinch and rotation combined into a single gesture attached to the whole
+  screen. After a pinch in which the fingers did not rotate, that gesture stayed busy: the next
+  drag, the incision selector and the sliders stopped responding until a regular button was
+  tapped. Seen in the simulator with iOS 26, also in 0.3.12; **not checked on the device**. Now
+  a transparent layer, underneath the controls, only receives the fingers from iOS. One piece
+  says which gesture it is (`HandTouches`), another what it does to the overlay
+  (`OverlayHandGestures`), and both are tested without a screen. The reading starts from zero
+  every time the fingers lift. Rules: two fingers never drag; in a mixed gesture only the
+  larger movement acts (finger opening as a fraction against rotation in radians), so that a
+  rotation does not change the reference size of the held lock; what the fingers travel before
+  the gesture starts is left out as a dead zone, equal on both sides, so that fingers back
+  means overlay back; a pinch starts from 3%; the hand notices by itself when tracking, zoom,
+  **Auto** or an adjustment button moved the overlay in the middle of the gesture, and starts
+  over from where it is. Limits: the link between the layer and the screen (the delivery of
+  touches by iOS and `SurgeryView.handle`) has no automated test, only the proof in the
+  simulator; the layer only learns about a finger on a control when one of **its own** fingers
+  moves; movement that gets in by mistake at landing shows for an instant before being undone
+  (in the recorded pinches, the axis reached 4.9° for less than 0.1 s and went back to zero); a
+  small adjustment, below 9° or 15%, followed in the same touch by a larger movement of the
+  other kind is treated as leftover and undone, **including a fine 2° or 3° rotation if the
+  fingers move apart by more than that as they leave the glass** (not measured: for fine
+  adjustment there are the ±0.1° and ±1° buttons); a rotation that restarts after being undone
+  discounts what the fingers had already rotated (in a recorded 78° rotation, the overlay
+  turned 49°); a pinch that starts without tracking and is undone after tracking locks the eye
+  is not undone; a small rotation (1 to 1.5°) with the fingers closing by the same measure may
+  take a while to start; a deliberate pinch, even a small one, still changes the reference
+  size; a pinch that comes in after a rotation, in the same touch, discounts the first 15% (in
+  the recorded gesture of rotating 40° and opening 58%, the ring grows; rotate, stop and open
+  was checked on the iPhone in 5 of 6 touches, and the sixth, in which the rotation vanished,
+  is fixed only in the test that replays the recorded touches); a rotation that comes in after
+  a pinch only stays if the fingers pause before lifting, so rotating and releasing in one go,
+  after a pinch, does not count; **four cases in which the rule still fails**, all kept as
+  "open defect" in the tests of the 185 recorded touches: a hand that rotates with the pinch
+  stopped and pauses before lifting leaves the axis rotated (1 of 94 pinches, 3.6°); a hand
+  that turns back after a rotation and pauses before releasing takes the rotation back (1
+  case); a rotation in which the fingers close by 18% as they land changes the ring by 4% (1
+  case); and fingers that move far apart at the end of a rotation count as a pinch (1 case,
+  ring 4.5% smaller). A pinch under 15% followed by the hand turning as it lifts, paused or
+  not, still undoes the pinch and rotates the axis: it was not seen in the recorded touches,
+  but the rule allows it; rotation by hand discounts what the fingers rotate until it starts
+  (6° to 8° of finger produced 1.6° to 5.3° on the overlay), so fine adjustment is done with
+  the buttons; and the numbers in the rule were chosen on the touches recorded on 2026-12-21
+  and checked in a new session, of 23 touches, on 2026-12-22, on the same iPhone 12 Pro and by
+  the same hand: the 7 pinches ended with the axis where it was and the rotations stayed where
+  the hand left them, minus the start of the gesture (2° to 16°). In one of them, 22 s long,
+  the axis wandered up to 6.1° on screen in the middle of the pinches; that was fixed later,
+  without changing any number in the rule, and **checked only by replaying the recorded
+  touches**. Still missing on the device: open, stop and rotate in the same touch; a pinch
+  under 15%; a pinch with the eye locked; another hand; and the microscope.
+- **Gesture diary** (development build only): while the surgeon moves the overlay, the app
+  writes to an internal file (`Library/Application Support/Diagnostico/gestos.csv`) where the
+  fingers are, which gesture message came out and how the ring and the rotation ended up. It is
+  there to measure with real fingers what the tests only simulate. It holds no patient data,
+  does not show up in the Files app, and the release build writes nothing. Read it on the Mac
+  with `xcrun devicectl device copy from --domain-type appDataContainer`.
+- **Tracking diary** (development build only): `rastreio.csv`, in the same folder, stores for
+  each reading the circle found, how well the vessels matched the photo, where the ring was,
+  whether it followed and how long the calculation took. It is there to measure on a real eye
+  whether the thresholds are well placed. No image and no patient data.
+- **Optimized development build**: without compiler optimization, each vessel search took 6 to
+  7 s, and the development build is the one that goes on the iPhone. `project.yml` turns on
+  `-O` in Debug as well; on the Mac the search dropped to 35 to 53 ms. **Not measured on the
+  iPhone yet**.
+- **Incision to scale**: the app does not measure millimeters; it converts the keratome width
+  into an angle on the limbus assuming a white-to-white diameter of **11.7 mm** (adult mean in
+  Rüfer et al., *Cornea* 2005). In a 10.8 or 12.6 mm eye the line is up to about 8% longer or
+  shorter than the real cut. The **meridian** of the incision does not depend on that
+  assumption.
+- CoreMotion with the `.xArbitraryZVertical` reference (no magnetometer, since an operating
+  room has too much metal). With the camera facing down, gravity says nothing about rotation
+  around the optical axis; stabilization uses the **twist** (rotation around the camera axis,
+  from a quaternion relative to a baseline), re-zeroed automatically at every manual
+  adjustment.
+- Physical safety toggles: **180°** (optical inversion by the beam splitter) and horizon/
+  rotation sign inversion, both visually verifiable on the device.
+- Data on the device: `Documents/cases.json` and JPEGs in `Documents/references/`. The app
+  makes no network calls (there is no `URLSession` or CloudKit in the code). A case only leaves
+  the iPhone when the surgeon exports it: AirDrop/share sheet (local) or iCloud Drive, which
+  puts the file, with the photo of the eye, on an Apple server. A deliberate choice under LGPD,
+  Brazil's data protection law.
 
-**Ponderar a correlação pelos marcos do cirurgião foi implementado, medido e removido.**
-Em quatro rodadas de crítica cega não demonstrou ganho de precisão (empate dentro do
-ruído em imagem sintética) e abriu três caminhos distintos para elevar indevidamente a
-confiança: número de correlação acima de 1, promoção de grau e inflação da margem. Os
-marcos seguem valendo como âncora visual para o ajuste manual — que é onde provaram
-servir. Decisão de 2026-08-17, commit `e68aa1a`.
+## Ideal state (summary)
 
-## Rodar
+| Criterion | Status |
+|---|---|
+| Builds for the simulator (synthetic eye) | ✅ verified 2026-12-03 (`BUILD SUCCEEDED`, Xcode 27.2, iPhone 17 Pro) |
+| Unit tests | ✅ 318/318 passing (2026-12-22, iPhone 17 Pro simulator) |
+| Bundle reports the project version (`CFBundleShortVersionString`) | ✅ verified 2026-12-03: the built app reports 0.3.13 in the simulator (bundle `Info.plist`); the iPhone 12 Pro also reports 0.3.13 (`devicectl device info apps`, 2026-12-22) |
+| Rejects a registration whose rotation is outside the search window | ✅ verified: 137 edge cases, all with low confidence |
+| Minimal case (name + eye); axis only in planning | ✅ implemented |
+| 5-step workflow: reference → marking → planning → surgery → postoperative result | ✅ implemented |
+| Per-case validation record (step 5): deviation on the 180° circle, summary on the home screen, CSV | ✅ verified 2026-12-03: 5 tests (deviation, summary, CSV, transfer, old cases) and simulator with `-demo-outcome` |
+| Surgery saved to the case (step 4, **Gravar**): rotation applied, Auto accepted with confidence, gyroscope; eight columns in the CSV | ✅ verified 2026-12-03: tests (transfer, old cases, summary, CSV) and simulator: Auto +8.0° (r=0.76) → Gravar → `cases.json` with `intraop` |
+| Installing and running on the iPhone 12 Pro (slit lamp) | ✅ v0.3.12 installed and opened 2026-12-03 with `devicectl` (pairing + `xcodebuild -destination generic/platform=iOS -allowProvisioningUpdates`; running process confirmed with `device info processes`); the first launch required trusting the developer profile in Settings › General › VPN & Device Management; free signing expires on 2026-12-10 (the 2026-12-03 reinstalls did not extend it) |
+| Installing on the iPhone 14 Pro (microscope) | ⚠️ **stuck at v0.3.5**: without the search window fix; signing also expired; **reinstall** |
+| Camera orientation follows the interface | ✅ verified on hardware |
+| Stabilization by twist around the camera axis | ✅ verified on hardware: the overlay stays still when the iPhone is rotated |
+| Case transfer between iPhones (AirDrop and iCloud Drive) | ✅ verified in the field, office → operating room |
+| Copy of the `.toricase` in `Documents/Inbox` deleted after the import; the original picked in Importar untouched | ✅ verified 2026-12-03: unit test (Inbox is gone; `InboxOld` and the root stay) |
+| Reference photo leveled by gravity, with a ±30° limit | ✅ implemented in the app |
+| Preoperative report as a shareable image | ✅ implemented |
+| Pinch zoom in marking | ✅ implemented |
+| Meridian cross 0–180°/90–270° (capture + surgery) | ✅ implemented |
+| Degree ring every 10° in capture and marking | ✅ verified 2026-12-03 in the simulator (synthetic eye) |
+| Live limbus tracking in capture; limbus detected at the shot; **Detectar limbo** button | ✅ verified 2026-12-03: 22 tests with drawn eyes (eyelid, noise, dilated pupil, frame with no eye, camera that stops delivering frames) and simulator: the ring locks on the displaced eye, follows it when it moves, and the marking circle starts on the limbus |
+| A vessel landmark only comes from a tap on the photo (not from a button or a short drag) | ✅ verified 2026-12-03 in the simulator |
+| Surgery: limbus tracking carries the overlay (position and size) when the eye moves; **Rastrear** shows the state (0.3.13) | ✅ verified 2026-12-03: tests of the button state and of the fit on screen, and simulator (synthetic eye): the ring lands on the limbus, follows the displaced eye, also with 180° on; a one-finger drag with the eye locked does not move the overlay and the notice disappears in 5 s. ⚠️ **not verified** on a real eye or on the device; rotation is not tracked |
+| Surgery: a lock of a different size is held (**Confira o círculo** / **Usar círculo**) and the overlay follows the device zoom (0.3.13) | ✅ verified 2026-12-03: 11 tests of the rule (first lock, blink, pupil at 0.65 of the limbus, 1.6× step, growing target, acceptance, size set by hand) and 4 of the zoom; simulator: at ~2.7× the limbus leaves the frame, tracking locks on the pupil, the ring **stays on the limbus**, the pupil gets the dashed orange circle and **Usar círculo** carries the overlay; when zooming back without accepting, the overlay returns to the limbus by itself. Before this rule the whole overlay shrank to the pupil with the button in green. ⚠️ limits in Technical decisions; **not verified** on a real eye |
+| Surgery: with a photo, the ring only follows a limbus confirmed by its vessels; without one, only the size set by the surgeon (2026-12-22; replaces the first-lock rule in the row above) | ✅ verified 2026-12-22: tests with drawn eyes (dilated pupil, eyelid, missing vessels, another person, image rotated 180°) and simulator with the pupil at 0.70 of the limbus: 171 of 171 readings confirmed by the vessels, no change of size, ring on the limbus with the eye moving. Installed on the iPhone 12 Pro on 2026-12-22. ⚠️ **not verified** in use on the device or on a real eye |
+| Surgery: reference photo adjustable from 0 to 100%; cyan ring and axes with a dark outline, always visible (0.3.13) | ✅ verified 2026-12-03 in the simulator: with the photo at 100% the ring, the green axis and the incision stay legible; the setting is remembered between uses. ⚠️ **not verified** under the microscope light |
+| Main incision in yellow, to scale with a 2.2 or 2.4 mm keratome, in surgery, marking and the report (0.3.13) | ✅ verified 2026-12-03: geometry tests (half-angle, ends, labels) and simulator: 2.4 mm draws a longer line than 2.2 mm and the top bar shows *Incisão: 120° · 2,4 mm*. ⚠️ the scale assumes an 11.7 mm limbus (error of up to ~8%); **not checked** against a real keratome |
+| Screen does not turn off in capture or surgery (0.3.13) | ⚠️ implemented, **not verified**: the simulator does not turn the screen off; check on the device |
+| Surgery: hand gestures in a layer of their own; a pinch no longer blocks the drag, the incision selector or the controls (0.3.13) | ✅ verified 2026-12-04: 84 tests of the pieces (43 of the finger reading, 31 of the effect on the overlay, 6 of the finger count, 4 of the recognizer) and simulator: pinch without rotating → switch the incision to 2.4 mm → drag the ring → use the zoom, everything responds; a 20° rotation changes the rotation and **not** the ring size; two fingers moving together do not drag; with one finger on a control the other does not move the ring, and dragging comes back after all of them lift; with **Rastrear** on, a drag shows the notice, a pinch does nothing and a rotation rotates; swiping from the left edge does not leave the screen; the buttons respond after the pinch. The marking screen, which does not use rotation, does not get stuck after a pinch. ⚠️ the blocking was only seen in the simulator (iOS 26); **none of this was checked on the device**; in the simulator the fingers arrive in wide steps (5° per reading), so the loss at the start of a rotation looks larger than with a real finger |
+| Independent reviews of the 0.3.13 gestures (reviewers who did not write the code, a skeptic trying to refute each finding, and mutation testing: change one line of code and see whether any test notices) | ✅ three rounds, 2026-12-03 and 04: 6 findings confirmed in each. Fixed with a test that failed before: a finger on a control let the pinch start over; a rotation changed the reference size of the lock; **Auto** in the middle of a rotation was undone by the next movement; and, in the third round, what the gesture swallowed before starting did not come back with the fingers (opening 4% and going back left the ring 4% smaller, and rotating 8° and going back after a pinch left the axis 5.8° to the opposite side). Also fixed, as a rule decision: a pinch ignored by tracking became valid again if the eye was lost with the fingers on the glass, and changed the reference size; now it has no effect until the fingers lift. The two points left open were measured on the iPhone 12 Pro on 2026-12-21 (gesture diary, 40 two-finger gestures) and fixed: a rotation tremor at landing let the pinch rotate the axis (up to 34° in the middle of the gesture; in 4 gestures the axis ended 2° to 11° off), and closing the fingers before rotating shrank the ring. Now the movement that is overtaken by the other is undone on the spot. An independent review of the first version of this fix (2026-12-21) found 4 points, and 3 were fixed with a test: a pinch that stopped at 1.5 times still left the axis 11.8° off (the rule waited for the pinch to reach twice the rotation); undoing after Auto changed the rotation applied a rotation nobody made; and the undo released too early the pinch that tracking had ignored. The fourth remained as a known limit (a pinch started without tracking and undone with it locked). Recomputed with the final rule in a copy of the calculation outside the app, the 40 gestures end without the leftover: in the 32 pinches the axis ends at 0°, and in the 8 rotations the size does not change. ✅ verified on the iPhone 12 Pro on 2026-12-21, with new gestures and tracking off (14 two-finger touches, read from the diary): in 7 pinches, from 1.06 to 2.5 times, the axis did not leave 0.00° from start to finish, with the line between the fingers rotating up to 16.5°; in 11 rotations (6° to 40° of finger) the ring size did not change, and the rotation stayed where the fingers left it. ⚠️ the final rule did not go through a new independent review; and rotating and then opening in the same touch did not change the size (see the limits in Technical decisions) |
+| 180° rotation remembered between uses, one for capture and another for surgery (0.3.12) | ✅ verified 2026-12-03 in the simulator, on both screens: turned on, app closed and reopened, it stays on (in capture the ring follows the rotated eye). 0.3.12 is installed on the iPhone 12 Pro; **still to be checked on the device's screen** |
+| Image mirrored by the optics (left and right swapped) | ✅ slit lamp: **does not mirror**, checked in the field by Dr. Thiago on 2026-12-03 (printed text is legible with 180° on), so the 180° rotation is enough there. ⚠️ Microscope: **not verified**. The app has no mirror control; if any optics mirror the image, a 30° axis becomes 150°, and that has to be handled along the whole chain (screen, saved photo, tracking, registration) before use |
+| Second independent review of the device path (code only, without running it) | ✅ done 2026-12-03: no critical defect; two findings fixed: green ring over a stopped frame (with a test that failed before and passes now) and a shutter that could get stuck if the photo did not come back (no test of its own; in the simulator the shutter still saves and opens marking) |
+| Initial 1.5× zoom applied to the real camera | ⚠️ fixed in 0.3.11, **not verified on the device**: up to 0.3.10 the dial opened at 1.5×, but the camera only received the zoom when the control was touched (the value was set before the camera existed). Now the requested zoom is delivered as soon as the camera is ready: 2 tests, one of them failed before the fix. Still to be seen on the iPhone's screen whether capture opens already zoomed in |
+| App icon generated by code (`Tools/GenerateAppIcon.swift`) | ✅ compiled into the bundle |
+| Gravity horizon at the slit lamp, with a patient | ⚠️ **not verified** |
+| Automatic registration on a real eye (real scleral vessels) | ⚠️ **not verified**: synthetic eye only |
+| Limbus tracking and detection on a real eye, at the slit lamp | ⚠️ **not verified**. With the real camera, tracking ran in the surgery screen on 2026-12-22 and jumped between the limbus and the dilated pupil; the fix is installed and still to be checked. To check on the device: whether the video frame covers the same field as the image on screen, the fit of the ring when the 4:3 image leaves black bars (the calculation has a test, the screen was never seen), heating and smoothness on the iPhone 12 Pro, and the slit lamp light |
+| Bench virtual eye (`Tools/olho-virtual.html`): an eye drawn on the Mac's screen, to point the iPhone at and test without a patient | ✅ verified 2026-12-03 **without a camera**: images of the page run through the app's limbus detector and vessel registration (same code, compiled on the Mac): limbus found less than 1 px from the drawn one, centered and off-center; a +10° rotation read as 9.99°, −7.5° as −7.37°, +10° with the image upside down as 10.01° and +10° with the eyelids 35% closed as 9.96°; closed eye, no limbus. Blinking every 1 s measured on the page: one blink every 1000 ms, stopping when turned off or reset. ⚠️ **not verified** with the iPhone pointed at the screen (focus, reflections, banding and screen flicker) |
+| 180° toggle on the microscope's real optics | ⚠️ implemented, **not verified** on the optics |
+| Gyroscope drift over the course of a surgery | ⚠️ **not measured** |
+| Clinical validation vs manual marking (≥ 40 eyes) | ⏳ pending: 0 eyes recorded; the app now collects (step 5) and exports the CSV, protocol at the bottom |
+
+Since 0.3.8 the `Info.plist` generated by XcodeGen reads `$(MARKETING_VERSION)` and
+`$(CURRENT_PROJECT_VERSION)` from the build settings (up to 0.3.7 it was fixed at **1.0**, with
+the real version only in the commit message). The same `project.yml` declares that a
+`.toricase` is imported by copy (`LSSupportsOpeningDocumentsInPlace = false`), which is what
+the code does: it reads the file once and writes the case and the photo to its own storage.
+
+## Automatic registration (v2)
+
+In surgery: align the circle to the limbus (drag + pinch), then tap **Auto**. The button only
+exists when the case has a reference photo. The algorithm (`VesselRegistration.swift`, no
+external dependencies):
+
+1. samples a ring of 1.08–1.40× the limbus radius in both images;
+2. turns the vessel pattern into an angular signature of 360 bins
+   ("redness" response R − (G+B)/2, normalized per ring against illumination);
+3. correlates the signatures in a **±15°** window around the current rotation
+   (published cyclotorsion reaches ±12°) with subdegree refinement;
+4. applies the rotation only if confidence is medium/high; otherwise it warns and keeps the
+   manual one;
+5. **peak at the edge of the window ⇒ low confidence, always.** If the real cyclotorsion falls
+   outside ±15°, the peak hits the limit and the number returned would be the edge, not a
+   match: one measured case would give **42.5° of error applied in green**. Above 15° it is not
+   physiological cyclotorsion but a rotated mount or a misplaced circle, so the honest answer
+   is to refuse and ask for a manual adjustment.
+
+The algorithm solves **rotation only**: center and scale remain up to the surgeon. Manual
+adjustment is the final truth; Auto is an assistant, as in VERION. The unit tests
+(`ToricAlignTests`) require it to recover known rotations from −12° to +12° with an error
+≤ 0.75°, to get it right with a shifted search window (centered at +6° for an eye at +9°), to
+return `nil`, not a guess, on an image without texture, to refuse every rotation outside the
+window (137 edge cases) and to keep accepting good registrations inside it.
+
+**Weighting the correlation by the surgeon's landmarks was implemented, measured and removed.**
+In four rounds of blind critique it showed no gain in accuracy (a tie within the noise on
+synthetic images) and opened three distinct ways to raise confidence unduly: a correlation
+number above 1, a grade promotion and an inflated margin. The landmarks still serve as a visual
+anchor for manual adjustment, which is where they proved useful. Decision of 2026-08-17, commit
+`e68aa1a`.
+
+## Running it
 
 ```bash
 cd toric-align && xcodegen generate
 
-# simulador
+# simulator
 xcodebuild -project ToricAlign.xcodeproj -scheme ToricAlign \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro' build
 
-# testes: o alvo de teste não tem Info.plist próprio, o flag gera um
+# tests: the test target has no Info.plist of its own, the flag generates one
 xcodebuild -project ToricAlign.xcodeproj -scheme ToricAlign \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
   GENERATE_INFOPLIST_FILE=YES test
 ```
 
-No iPhone físico: abrir `ToricAlign.xcodeproj` no Xcode, trocar o Team em
-Signing & Capabilities (o `project.yml` já traz um `DEVELOPMENT_TEAM`), conectar o
-aparelho e rodar. Com Apple ID gratuito o app para de abrir depois de 7 dias — reinstalar
-pelo Xcode. Mínimo iOS 17, só iPhone, só paisagem.
+On a physical iPhone: open `ToricAlign.xcodeproj` in Xcode, change the Team in
+Signing & Capabilities (`project.yml` already carries a `DEVELOPMENT_TEAM`), connect the device
+and run. With a free Apple ID the app stops opening after 7 days; reinstall it from Xcode.
+Minimum iOS 17, iPhone only, landscape only.
 
-No simulador não há câmera: o app desenha um **olho sintético** com vasos assimétricos, e
-a tela de cirurgia ganha dois controles roxos: **Ciclo**, a ciclotorção simulada (±15°),
-para treinar o registro sem paciente, e **Olho**, que tira o olho do centro para o
-rastreio ter o que seguir. O olho sintético não se afasta do centro quando o zoom sobe,
-como um olho de verdade faria: com **Olho** fora do zero, zoom e posição não combinam.
+The simulator has no camera: the app draws a **synthetic eye** with asymmetric vessels, and the
+surgery screen gets three purple controls: **Ciclo** (cyclo), the simulated cyclotorsion (±15°),
+to practice registration without a patient; **Olho** (eye), which moves the eye off-center so
+that tracking has something to follow; and **Pupila** (pupil), which opens already dilated, as
+in surgery. The synthetic eye does not move away from the center when the zoom goes up, as a
+real eye would: with **Olho** away from zero, zoom and position do not match.
 
-### Olho virtual de bancada
+### Bench virtual eye
 
-Para testar no iPhone de verdade sem paciente, abra `Tools/olho-virtual.html` no navegador
-do Mac (duplo clique; arquivo único, sem internet) e aponte o iPhone para a tela como se
-ela fosse o olho. O desenho é sempre o mesmo, com as cores e proporções do olho sintético
-do simulador, e em volta dele fica um gabarito de graus fixo para conferir o anel do app.
+To test on a real iPhone without a patient, open `Tools/olho-virtual.html` in the Mac's browser
+(double-click; a single file, no internet) and point the iPhone at the screen as if it were the
+eye. The drawing is always the same, with the colors and proportions of the simulator's
+synthetic eye, and around it there is a fixed degree template to check the app's ring against.
+The page is in Portuguese:
 
-- **Ciclotorção**: gira o olho de −30° a +30° (positivo = anti-horário, como no app). Tire
-  a foto de referência em 0°, gire o olho na página e veja se o **Auto** da cirurgia lê o
-  mesmo valor.
-- **Movimento**: parado, tremor leve, deriva lenta e saltos de olhar, com o que o anel do
-  app deve fazer em cada um. **Piscar**, **Fechar 2 s** e **Piscar a cada 1 s** (liga e
-  desliga uma piscada por segundo) testam a pálpebra.
-- **Imagem de cabeça para baixo**: gira a cena 180°, como a ótica da lâmpada de fenda,
-  para testar com o 180° do app ligado.
-- **Marcas da LIO tórica**: três pontos de cada lado no eixo escolhido, para o passo de
-  alinhamento. A página mostra o eixo no olho e o eixo que aparece na tela depois do giro.
-- **Tamanho real**: desenha o limbo com 12 mm, depois de calibrar a tela com uma régua.
+- **Ciclotorção** (cyclotorsion): rotates the eye from −30° to +30° (positive =
+  counterclockwise, as in the app). Take the reference photo at 0°, rotate the eye on the page
+  and see whether **Auto** in surgery reads the same value.
+- **Movimento** (movement): still, slight tremor, slow drift and gaze jumps, with what the
+  app's ring should do in each. **Piscar** (blink), **Fechar 2 s** (close for 2 s) and **Piscar
+  a cada 1 s** (blink every 1 s, turns one blink per second on and off) test the eyelid.
+- **Imagem de cabeça para baixo** (upside-down image): rotates the scene 180°, like the slit
+  lamp optics, to test with the app's 180° on.
+- **Marcas da LIO tórica** (toric IOL marks): three dots on each side at the chosen axis, for
+  the alignment step. The page shows the axis on the eye and the axis that appears on screen
+  after the rotation.
+- **Tamanho real** (actual size): draws the limbus at 12 mm, after calibrating the screen with a
+  ruler.
 
-Brilho da tela no máximo, sala com pouca luz e sem reflexo na tela. O que isto exercita é
-o caminho do aparelho (câmera, foco, rastreio, registro) com resposta conhecida. Não
-substitui olho real: tela tem brilho próprio e pode dar listras na imagem, e vaso, luz de
-fenda e pálpebra de verdade só aparecem na lâmpada de fenda.
+Screen brightness at maximum, a dim room and no reflections on the screen. What this exercises
+is the device path (camera, focus, tracking, registration) with a known answer. It does not
+replace a real eye: a screen has its own glow and may cause banding in the image, and real
+vessels, slit light and eyelids only show up at the slit lamp.
 
-O ícone é gerado por código e versionado:
+The icon is generated by code and versioned:
 
 ```bash
 swift Tools/GenerateAppIcon.swift \
   ToricAlign/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon1024.png
 ```
 
-Sai um PNG 1024×1024 — íris, anel-transferidor, eixo alvo verde a 105° e três marcos de
-vasos: o próprio overlay cirúrgico virado marca.
+The output is a 1024×1024 PNG with the iris, the protractor ring, a green target axis at 105°
+and three vessel landmarks: the surgical overlay itself turned into a brand mark.
 
-## Validação (primeiros casos)
+## Validation (first cases)
 
-Marcar também com método habitual; fotografar o resultado final; medir desvio entre
-eixo do app e eixo da LIO implantada; registrar média ± DP. Meta: ≤ 3° e
-cilindro residual ≤ 0,50 D em ≥ 80% (benchmarks da literatura acima).
+Also mark with the usual method; photograph the final result; measure the deviation between the
+app's axis and the axis of the implanted IOL; record mean ± SD. Target: ≤ 3° and residual
+cylinder ≤ 0.50 D in ≥ 80% (benchmarks from the literature above).
 
-Desde a 0.3.8 esse registro vive no próprio app (passo 5 de cada caso) e sai pela tela
-inicial em **Exportar CSV da validação** (`Services/Validation.swift`):
+Since 0.3.8 this record lives in the app itself (step 5 of each case) and is exported from the
+home screen with **Exportar CSV da validação** (export validation CSV,
+`Services/Validation.swift`):
 
-- uma linha por caso **com** resultado, em ordem de criação; caso sem eixo alvo sai com o
-  desvio vazio (o número não existe, não é zero);
-- dialeto do Excel em português: `;` separa, vírgula decimal, UTF-8 com BOM; datas
-  `AAAA-MM-DD`; nome com `;` ou aspas vai entre aspas (RFC 4180);
-- colunas: `id; paciente; olho; caso_criado_em; eixo_alvo; incisao; lio; eixo_final_lio;
+- one line per case **with** a result, in order of creation; a case without a target axis goes
+  out with an empty deviation (the number does not exist, it is not zero);
+- Portuguese Excel dialect: `;` as separator, decimal comma, UTF-8 with BOM; dates as
+  `AAAA-MM-DD` (year-month-day); a name containing `;` or quotes is quoted (RFC 4180);
+- columns: `id; paciente; olho; caso_criado_em; eixo_alvo; incisao; lio; eixo_final_lio;
   desvio_app; eixo_marca_manual; desvio_manual; cilindro_residual_d; medido_em; observacoes`
-  e, desde a 0.3.9, as covariáveis da cirurgia (passo 4; vazias se **Gravar** não foi
-  tocado): `rotacao_aplicada; auto_usado; auto_rotacao; auto_correlacao; auto_confianca;
-  correcao_pos_auto; giroscopio; cirurgia_em`.
-  `desvio_app` = eixo final − alvo e `desvio_manual` = marca manual − alvo, ambos
-  assinados e dobrados em [−90°, +90°). `rotacao_aplicada` é o giro total do overlay
-  (ciclotorção + montagem) em (−180°, 180°]; `correcao_pos_auto` = aplicada − proposta
-  pelo Auto, o quanto o cirurgião corrigiu à mão depois do registro automático.
+  (id, patient, eye, case created on, target axis, incision, IOL, final IOL axis, app deviation,
+  manual mark axis, manual deviation, residual cylinder in D, measured on, notes) and, since
+  0.3.9, the surgery covariates (step 4; empty if **Gravar** was not tapped):
+  `rotacao_aplicada; auto_usado; auto_rotacao; auto_correlacao; auto_confianca;
+  correcao_pos_auto; giroscopio; cirurgia_em` (rotation applied, Auto used, Auto rotation, Auto
+  correlation, Auto confidence, correction after Auto, gyroscope, surgery on).
+  `desvio_app` = final axis − target and `desvio_manual` = manual mark − target, both signed and
+  folded into [−90°, +90°). `rotacao_aplicada` is the total rotation of the overlay
+  (cyclotorsion + mounting) in (−180°, 180°]; `correcao_pos_auto` = applied − proposed by Auto,
+  how much the surgeon corrected by hand after the automatic registration.
 
-O CSV leva o nome do paciente como foi digitado no caso (nome ou iniciais) e sai pela
-folha de compartilhamento — AirDrop, Arquivos/iCloud Drive, e-mail — por escolha do
-cirurgião, como o `.toricase`. O resultado também viaja dentro do `.toricase`; arquivos
-e `cases.json` gravados até a 0.3.7 continuam abrindo, com o resultado vazio (e os da
-0.3.8, sem a cirurgia gravada).
+The CSV carries the patient's name as typed in the case (name or initials) and leaves through
+the share sheet (AirDrop, Files/iCloud Drive, e-mail) by the surgeon's choice, like the
+`.toricase`. The result also travels inside the `.toricase`; files and `cases.json` saved up to
+0.3.7 still open, with an empty result (and those from 0.3.8, without the saved surgery).
 
-No simulador, `-demo-case -demo-outcome` cria o caso Demo já com resultado (desvio
-+2,5°, marca manual a −4°, cilindro 0,50 D) e fica na tela inicial com o resumo.
+In the simulator, `-demo-case -demo-outcome` creates the Demo case already with a result
+(deviation +2.5°, manual mark at −4°, cylinder 0.50 D) and stays on the home screen with the
+summary.
