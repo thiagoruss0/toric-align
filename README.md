@@ -8,6 +8,16 @@ ToricAlign is an open-source iPhone app that helps align **toric intraocular len
 > Commercial distribution in Brazil would require registration as medical device software
 > (ANVISA). Provided as is, without warranty.
 
+![Surgery screen: a drawn eye with the cyan degree ring on the limbus, the green target axis at 105°, the yellow incision and a green notice with the result of the automatic registration](docs/images/app-surgery.png)
+
+*The surgery screen in the simulator, with a drawn eye. The eye was rotated by 8.0° and the
+automatic registration read +7.8° from the vessels, so the degree ring, the target axis (green)
+and the incision (yellow) turned with it. The purple controls exist only in the simulator.*
+
+To try it without a patient or a microscope, the repository includes a
+[virtual eye](#bench-virtual-eye): a page that draws an eye with known measurements on a
+computer screen, to point the iPhone at.
+
 Licensed under [Apache-2.0](LICENSE). Issues and pull requests are welcome.
 
 Status: **v0.3.13** (`MARKETING_VERSION`), on the iPhone 12 Pro as a development build
@@ -70,6 +80,19 @@ they appear on screen, with the English meaning next to the first use:
 | **Gravar** | Save the surgery to the case |
 | **Gerar relatório** | Generate report |
 | **Modo livre** | Free mode, without a case |
+
+The screens below come from the simulator, with a drawn eye and a demo case. No image in this
+repository shows a patient. The surgery screen (step 4) is at the top of this page.
+
+| 1. Reference photo | 2. Marking |
+|---|---|
+| ![Capture screen: the green degree ring locked on the limbus of a drawn eye](docs/images/app-capture.png) | ![Marking screen: limbus circle, degree scale, three numbered vessel landmarks, target axis and incision](docs/images/app-marking.png) |
+| The ring follows the eye, here off-center on purpose. The red warning says the iPhone is lying too flat to tell the horizon: the simulator has no gravity sensor. | Limbus circle, three vessel landmarks (yellow) and, once planned, the target axis and the incision. |
+
+| 3. Planning and report | 5. Postoperative result |
+|---|---|
+| ![Planning screen: target axis at 105 degrees and IOL model on the left, annotated reference on the right](docs/images/app-planning.png) | ![Postoperative result screen: final IOL axis at 107.5 degrees and a deviation of plus 2.5 degrees in green](docs/images/app-result.png) |
+| Target axis, IOL and incision, drawn live on the reference. | Final IOL axis and its deviation from the target: green up to 3°. The numbers are made up for the demo. |
 
 A case starts with the minimum: **name (or initials) and eye (OD/OE, right/left)**. No axis is
 asked for before biometry. Inside the case there are five steps:
@@ -430,30 +453,55 @@ real eye would: with **Olho** away from zero, zoom and position do not match.
 
 ### Bench virtual eye
 
-To test on a real iPhone without a patient, open `Tools/olho-virtual.html` in the Mac's browser
-(double-click; a single file, no internet) and point the iPhone at the screen as if it were the
-eye. The drawing is always the same, with the colors and proportions of the simulator's
-synthetic eye, and around it there is a fixed degree template to check the app's ring against.
-The page is in Portuguese:
+The virtual eye is a drawn eye with known measurements, shown on a computer screen, for testing
+the app on a real iPhone without a patient. Open
+[`Tools/olho-virtual.html`](Tools/olho-virtual.html) in the Mac's browser (double-click the
+downloaded file; a single file, no internet, nothing to install) and point the iPhone at the
+screen as if it were the eye.
 
-- **Ciclotorção** (cyclotorsion): rotates the eye from −30° to +30° (positive =
-  counterclockwise, as in the app). Take the reference photo at 0°, rotate the eye on the page
-  and see whether **Auto** in surgery reads the same value.
-- **Movimento** (movement): still, slight tremor, slow drift and gaze jumps, with what the
-  app's ring should do in each. **Piscar** (blink), **Fechar 2 s** (close for 2 s) and **Piscar
-  a cada 1 s** (blink every 1 s, turns one blink per second on and off) test the eyelid.
-- **Imagem de cabeça para baixo** (upside-down image): rotates the scene 180°, like the slit
-  lamp optics, to test with the app's 180° on.
-- **Marcas da LIO tórica** (toric IOL marks): three dots on each side at the chosen axis, for
-  the alignment step. The page shows the axis on the eye and the axis that appears on screen
-  after the rotation.
-- **Tamanho real** (actual size): draws the limbus at 12 mm, after calibrating the screen with a
-  ruler.
+![Virtual eye page: on the left, the control panel, in Portuguese; on the right, a drawn eye with scleral vessels, a dilated pupil and toric IOL marks, surrounded by a degree template](docs/images/virtual-eye-panel.png)
 
-Screen brightness at maximum, a dim room and no reflections on the screen. What this exercises
-is the device path (camera, focus, tracking, registration) with a known answer. It does not
-replace a real eye: a screen has its own glow and may cause banding in the image, and real
-vessels, slit light and eyelids only show up at the slit lamp.
+*The page with cyclotorsion at +8.5°, the pupil dilated to 70% and the toric IOL marks at 105°
+on the eye. The box at the top of the panel gives the answer the app should find: with the eye
+rotated, the IOL is at 113.5° on screen.*
+
+The drawing is always the same, so the reference photo and the "surgery" see the same eye. It
+has the colors and proportions of the simulator's synthetic eye. The degree template around it
+does not rotate with the eye: it is the fixed truth to check the app's ring against. The page is
+in Portuguese:
+
+| On the page | What it does |
+|---|---|
+| **Movimento do olho** (eye movement) | Still, slight tremor, slow drift or gaze jumps; the text below it says what the app's ring should do in each |
+| **Ciclotorção** (cyclotorsion) | Rotates the eye from −30° to +30° (positive = counterclockwise, as in the app). The ← → keys move it by 0.5°, or by 5° with Shift |
+| **Pupila** (pupil) | From 20% to 75% of the limbus radius: small for the reference photo, dilated for surgery |
+| **Pálpebras fechadas** (eyelids closed) | Closes the lids by any amount. **Piscar** blinks once, **Fechar 2 s** closes for 2 s, **Piscar a cada 1 s** turns one blink per second on and off |
+| **Tamanho na tela** (size on screen) | Makes the eye larger or smaller; drag the eye with the mouse to move it |
+| **Gabarito de graus** (degree template) and **Reflexo de luz** (light reflex) | Show or hide the template and the corneal reflex |
+| **Imagem de cabeça para baixo** (upside-down image) | Rotates the scene 180°, like the slit lamp optics, to test with the app's **180°** on |
+| **Marcas da LIO tórica** (toric IOL marks) | Three dots on each side at the chosen axis, for the alignment step; opens the pupil if it is too small to show them |
+| **Tamanho real** (actual size) | Draws the limbus at 12 mm, after calibrating the screen with a ruler |
+| **Zerar**, **Esconder**, **Tela cheia** (keys R, H, F) | Reset, hide the panel, full screen |
+
+A quick check of registration and tracking:
+
+1. Leave cyclotorsion at 0° and the pupil at 38%. In a new case, take the reference photo of the
+   screen and mark the limbus.
+2. Dilate the pupil to 70% and rotate the eye to a known angle within ±15°, for example +8.5°.
+3. In the surgery step, put the ring on the limbus and tap **Auto**: the rotation it reads should
+   be the one on the page.
+4. With **Rastrear** on, choose a movement: the ring should follow the limbus and never jump to
+   the edge of the pupil.
+5. Rotate the eye well away from the ring, beyond 15°: the vessels should no longer match, and
+   the ring should stay where it was.
+
+Set the screen brightness to maximum, dim the room and avoid reflections on the screen. What this
+exercises is the device path (camera, focus, tracking, registration) with a known answer. It does
+not replace a real eye: a screen has its own glow and may cause banding in the image, and real
+vessels, slit light and eyelids only show up at the slit lamp. What has and has not been verified
+with it is in [Ideal state](#ideal-state-summary).
+
+### App icon
 
 The icon is generated by code and versioned:
 
