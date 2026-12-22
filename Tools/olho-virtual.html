@@ -58,11 +58,19 @@
   summary { cursor: pointer; color: #c9c9ce; }
   #bar { height: 10px; background: #e9e9ea; border-radius: 2px; margin: 8px 0 3px; max-width: 100%; }
   #motionExpect { margin: 5px 0 0; }
-  #readout {
+  /* Barra de rolagem sempre à vista: a do macOS só aparece enquanto se rola, e
+     sem ela o painel cortado parece ter acabado ali. */
+  #panel::-webkit-scrollbar { width: 9px; }
+  #panel::-webkit-scrollbar-thumb { background: #6b6b74; border-radius: 5px; }
+  #torsionBox {
     margin: 0 0 10px; padding: 8px 10px; background: #101013;
-    border: 1px solid #34343a; border-radius: 8px; font-variant-numeric: tabular-nums;
+    border: 1px solid #34343a; border-radius: 8px;
   }
-  #readout b { color: #6fe08a; font-weight: 600; }
+  #torsionBox .hint { margin: 3px 0 0; }
+  #readout { margin-bottom: 5px; }
+  #notes:not(:empty) { margin-top: 7px; padding-top: 7px; border-top: 1px solid #34343a; }
+  #readout, #notes { font-variant-numeric: tabular-nums; }
+  #readout b, #notes b { color: #6fe08a; font-weight: 600; }
   #show { position: fixed; top: 10px; left: 10px; opacity: .3; display: none; }
   #show:hover { opacity: 1; }
   body.clean #panel { display: none; }
@@ -78,7 +86,15 @@
   <p class="hint">Aponte o iPhone para esta tela, como se ela fosse o olho do paciente.
     Arraste o olho com o mouse para mudar de lugar.</p>
 
-  <div id="readout"></div>
+  <!-- O giro fica junto da resposta e antes de tudo: é o que mais se mexe no
+       teste, e numa janela baixa só o começo do painel aparece. -->
+  <div id="torsionBox">
+    <div id="readout"></div>
+    <input id="torsion" data-state="torsion" type="range" min="-30" max="30" step="0.5"
+      aria-label="Ciclotorção (giro do olho)">
+    <p class="hint">Arraste para girar o olho. Setas ← → do teclado: 0,5°; com Shift, 5°.</p>
+    <div id="notes"></div>
+  </div>
 
   <div class="row">
     <label class="title" for="motion">Movimento do olho</label>
@@ -93,11 +109,6 @@
         data-expect="No app: no salto o anel fica amarelo ou solta, e volta a travar sozinho.">Saltos de olhar</option>
     </select>
     <p class="hint" id="motionExpect"></p>
-  </div>
-
-  <div class="row">
-    <label class="title" for="torsion">Ciclotorção (giro do olho) <output id="torsionOut"></output></label>
-    <input id="torsion" data-state="torsion" type="range" min="-30" max="30" step="0.5">
   </div>
 
   <div class="row">
@@ -151,8 +162,7 @@
     <button id="full" type="button">Tela cheia (F)</button>
   </div>
 
-  <p class="hint" style="margin-top:8px">Brilho da tela no máximo, sala com pouca luz, sem reflexo.
-    Setas ← → giram o olho de 0,5 em 0,5°.</p>
+  <p class="hint" style="margin-top:8px">Brilho da tela no máximo, sala com pouca luz, sem reflexo.</p>
 </div>
 
 <script>
@@ -604,7 +614,6 @@
   function syncControls() {
     for (const control of boundControls) writeControl(control, state[control.dataset.state]);
 
-    $('torsionOut').textContent = signed(state.torsion) + '°';
     $('pupilOut').textContent = state.pupil + ' %';
     $('lidsOut').textContent = state.lids + ' %';
     $('sizeOut').textContent = state.real ? '12 mm (real)' : state.size + ' %';
@@ -616,13 +625,16 @@
     $('bar').style.width = CALIBRATION_BAR_MM * state.pxPerMm + 'px';
 
     const direction = state.torsion > 0 ? ' (anti-horário)' : state.torsion < 0 ? ' (horário)' : '';
-    const lines = [`Ciclotorção aplicada: <b>${signed(state.torsion)}°</b>${direction}`];
+    // Texto curto: se quebrasse em duas linhas, o controle desceria no meio do arrasto.
+    $('readout').innerHTML = `Ciclotorção: <b>${signed(state.torsion)}°</b>${direction}`;
+
+    const notes = [];
     if (state.iol) {
       const onScreen = normalizedAxis(state.iolAxis + state.torsion);
-      lines.push(`LIO: <b>${state.iolAxis}°</b> no olho · <b>${fmt(onScreen)}°</b> na tela`);
+      notes.push(`LIO: <b>${state.iolAxis}°</b> no olho · <b>${fmt(onScreen)}°</b> na tela`);
     }
-    if (state.flip) lines.push('Imagem invertida: ligue o <b>180°</b> no app');
-    $('readout').innerHTML = lines.join('<br>');
+    if (state.flip) notes.push('Imagem invertida: ligue o <b>180°</b> no app');
+    $('notes').innerHTML = notes.join('<br>');
   }
 
   function togglePanel() {
@@ -654,6 +666,12 @@
   for (const control of boundControls) {
     const eventName = control.type === 'range' ? 'input' : 'change';
     control.addEventListener(eventName, () => setState({ [control.dataset.state]: readControl(control) }));
+  }
+  // Usado com o mouse, o controle devolve o teclado: senão ele ficaria com as
+  // setas, e ← → deixariam de girar o olho sem nenhum aviso.
+  $('motion').addEventListener('change', () => $('motion').blur());
+  for (const slider of document.querySelectorAll('input[type=range]')) {
+    slider.addEventListener('pointerup', () => slider.blur());
   }
   $('blink').addEventListener('click', () => startLidEvent(BLINK_SECONDS));
   $('close').addEventListener('click', () => startLidEvent(LONG_CLOSE_SECONDS));
@@ -698,7 +716,7 @@
       if (key === 'f') { toggleFullscreen(); return; }
       if (key === 'r') { setState({ ...DEFAULTS }); return; }
     }
-    if (tag === 'INPUT' || tag === 'SELECT') return;   // as setas são do controle em foco
+    if (event.target.type === 'range' || tag === 'SELECT') return;   // as setas são do controle em foco
     const step = event.shiftKey ? TORSION_KEY_BIG_STEP : TORSION_KEY_STEP;
     if (key === 'arrowleft') setState({ torsion: clamp(state.torsion - step, -TORSION_LIMIT, TORSION_LIMIT) });
     if (key === 'arrowright') setState({ torsion: clamp(state.torsion + step, -TORSION_LIMIT, TORSION_LIMIT) });
