@@ -24,7 +24,7 @@ Status: **v0.3.13** (`MARKETING_VERSION`), on the iPhone 12 Pro as a development
 since 2026-12-21, to record and check the hand gestures; **not yet checked under the
 microscope** and not validated on real eyes. Before that the device ran v0.3.12 (commit
 `a29b991`). 0.3.11 was a device-only build with no commit of its own. iOS 17+, iPhone only,
-landscape only, 321 unit tests (including a replay of the 185 two-finger touches recorded on
+landscape only, 331 unit tests (including a replay of the 185 two-finger touches recorded on
 the iPhone).
 
 ## Why it exists (evidence)
@@ -71,6 +71,7 @@ they appear on screen, with the English meaning next to the first use:
 |---|---|
 | **Rastrear** | Track: the ring follows the eye |
 | *Procurando vasos* / *Rastreando* | Looking for vessels / Tracking |
+| *Gire até +25°* | Turn to +25°: the eye is rotated, turn the overlay to that value |
 | *Confira o círculo* / **Usar círculo** | Check the circle / Use circle |
 | **Auto** | Automatic vessel registration |
 | **Detectar limbo** | Detect limbus |
@@ -146,7 +147,11 @@ asked for before biometry. Inside the case there are five steps:
    the sharpest edge in the image and still does not fool it. The button says what is going
    on: *Procurando vasos* (orange), *Rastreando* (yellow while the eye moves, green when
    still). The vessels have to match within 15° of the ring's current rotation, the same
-   window as **Auto**; after about 10 readings without a match, a notice asks you to put the
+   window as **Auto**. If they match but the eye is rotated further than that, the button says
+   how far to turn the overlay (*Gire até +25°*, orange) and a notice explains it: the app only
+   says it, the hand or **Auto** does the turning. The same shows up when the eye rotates
+   after tracking locked: the ring stays on the limbus, but the axis was left behind. With no
+   match at all, after about 10 readings a notice asks you to put the
    ring on the limbus and rotate it until the photo coincides. **Without confirmation the ring
    stays where the surgeon put it.** With the eye locked, dragging and pinching do not move the
    overlay (a notice says so and disappears in 5 s); to adjust by hand, turn **Rastrear** off.
@@ -243,6 +248,14 @@ reference photo. It is a digital Mendez ring for a quick check.
   with another person's eye, none. Limits: **none of these numbers comes from a real eye**;
   vasoconstrictor drops, blood or a lid speculum may prevent confirmation; and tracking **does
   not verify the patient's identity**.
+- **A rotated eye is reported, not followed** (`TurnedEyeWatch`): seen on the iPhone on
+  2026-12-22 with the virtual eye at 25° and the ring at 0°, the screen stayed on *Procurando
+  vasos* without saying why. When nothing matches within 15°, the circles already scanned are
+  compared at every other rotation, with a stricter limit (0.80), because a coincidence is
+  easier over the full circle: on drawn eyes kept out of the tests, another person reached 0.73
+  at most (160 readings) and the patient's own rotated eye stayed between 0.87 and 0.95 (60
+  readings). It takes two readings in a row that agree. **None of these numbers comes from a
+  real eye.**
 - **What moves the ring** (`TrackedPlacementGate`, `SurgeryOverlayPlacement`): a circle
   confirmed by its vessels carries the overlay, whatever its size (a magnification step on the
   microscope, for example). Without that confirmation, the screen compares the locked circle,
@@ -314,7 +327,8 @@ reference photo. It is a digital Mendez ring for a quick check.
   does not show up in the Files app, and the release build writes nothing. Read it on the Mac
   with `xcrun devicectl device copy from --domain-type appDataContainer`.
 - **Tracking diary** (development build only): `rastreio.csv`, in the same folder, stores for
-  each reading the circle found, how well the vessels matched the photo, where the ring was,
+  each reading the circle found, how well the vessels matched the photo, how far the eye was
+  rotated (also outside the window), where the ring was,
   whether it followed and how long the calculation took. It is there to measure on a real eye
   whether the thresholds are well placed. No image and no patient data.
 - **Optimized development build**: without compiler optimization, each vessel search took 6 to
@@ -344,7 +358,7 @@ reference photo. It is a digital Mendez ring for a quick check.
 | Criterion | Status |
 |---|---|
 | Builds for the simulator (synthetic eye) | ✅ verified 2026-12-03 (`BUILD SUCCEEDED`, Xcode 27.2, iPhone 17 Pro) |
-| Unit tests | ✅ 321/321 passing (2026-12-22, iPhone 17 Pro simulator) |
+| Unit tests | ✅ 331/331 passing (2026-12-22, iPhone 17 Pro simulator) |
 | Bundle reports the project version (`CFBundleShortVersionString`) | ✅ verified 2026-12-03: the built app reports 0.3.13 in the simulator (bundle `Info.plist`); the iPhone 12 Pro also reports 0.3.13 (`devicectl device info apps`, 2026-12-22) |
 | Rejects a registration whose rotation is outside the search window | ✅ verified: 137 edge cases, all with low confidence |
 | Minimal case (name + eye); axis only in planning | ✅ implemented |
@@ -366,7 +380,8 @@ reference photo. It is a digital Mendez ring for a quick check.
 | A vessel landmark only comes from a tap on the photo (not from a button or a short drag) | ✅ verified 2026-12-03 in the simulator |
 | Surgery: limbus tracking carries the overlay (position and size) when the eye moves; **Rastrear** shows the state (0.3.13) | ✅ verified 2026-12-03: tests of the button state and of the fit on screen, and simulator (synthetic eye): the ring lands on the limbus, follows the displaced eye, also with 180° on; a one-finger drag with the eye locked does not move the overlay and the notice disappears in 5 s. ⚠️ **not verified** on a real eye or on the device; rotation is not tracked |
 | Surgery: a lock of a different size is held (**Confira o círculo** / **Usar círculo**) and the overlay follows the device zoom (0.3.13) | ✅ verified 2026-12-03: 11 tests of the rule (first lock, blink, pupil at 0.65 of the limbus, 1.6× step, growing target, acceptance, size set by hand) and 4 of the zoom; simulator: at ~2.7× the limbus leaves the frame, tracking locks on the pupil, the ring **stays on the limbus**, the pupil gets the dashed orange circle and **Usar círculo** carries the overlay; when zooming back without accepting, the overlay returns to the limbus by itself. Before this rule the whole overlay shrank to the pupil with the button in green. ⚠️ limits in Technical decisions; **not verified** on a real eye |
-| Surgery: with a photo, the ring only follows a limbus confirmed by its vessels; without one, only the size set by the surgeon (2026-12-22; replaces the first-lock rule in the row above) | ✅ verified 2026-12-22: tests with drawn eyes (dilated pupil, eyelid, missing vessels, another person, image rotated 180°) and simulator with the pupil at 0.70 of the limbus: 171 of 171 readings confirmed by the vessels, no change of size, ring on the limbus with the eye moving. Installed on the iPhone 12 Pro on 2026-12-22. ⚠️ **not verified** in use on the device or on a real eye |
+| Surgery: with a photo, the ring only follows a limbus confirmed by its vessels; without one, only the size set by the surgeon (2026-12-22; replaces the first-lock rule in the row above) | ✅ verified 2026-12-22: tests with drawn eyes (dilated pupil, eyelid, missing vessels, another person, image rotated 180°) and simulator with the pupil at 0.70 of the limbus: 171 of 171 readings confirmed by the vessels, no change of size, ring on the limbus with the eye moving. Installed on the iPhone 12 Pro on 2026-12-22. On the device, pointed at the virtual eye on the same day: 1,079 of the first 1,090 readings confirmed by the vessels in about 3 minutes of use, average match 0.94, 5 ms per reading, and no change of size above 6% from one reading to the next (a jump to the dilated pupil would be about 30%). ⚠️ **not verified** on a real eye |
+| Surgery: an eye rotated beyond 15° is reported and the button says how far to turn the overlay (2026-12-22) | ✅ verified 2026-12-22: 8 tests with drawn eyes, and simulator: eye at 30°, *Gire até +30°*; after turning the overlay with two fingers the ring locked again and **Auto** read +29.8°. ⚠️ **not verified** on the device or on a real eye |
 | Surgery: reference photo adjustable from 0 to 100%; cyan ring and axes with a dark outline, always visible (0.3.13) | ✅ verified 2026-12-03 in the simulator: with the photo at 100% the ring, the green axis and the incision stay legible; the setting is remembered between uses. ⚠️ **not verified** under the microscope light |
 | Main incision in yellow, to scale with a 2.2 or 2.4 mm keratome, in surgery, marking and the report (0.3.13) | ✅ verified 2026-12-03: geometry tests (half-angle, ends, labels) and simulator: 2.4 mm draws a longer line than 2.2 mm and the top bar shows *Incisão: 120° · 2,4 mm*. ⚠️ the scale assumes an 11.7 mm limbus (error of up to ~8%); **not checked** against a real keratome |
 | Screen does not turn off in capture or surgery (0.3.13) | ⚠️ implemented, **not verified**: the simulator does not turn the screen off; check on the device |
@@ -379,8 +394,8 @@ reference photo. It is a digital Mendez ring for a quick check.
 | App icon generated by code (`Tools/GenerateAppIcon.swift`) | ✅ compiled into the bundle |
 | Gravity horizon at the slit lamp, with a patient | ⚠️ **not verified** |
 | Automatic registration on a real eye (real scleral vessels) | ⚠️ **not verified**: synthetic eye only |
-| Limbus tracking and detection on a real eye, at the slit lamp | ⚠️ **not verified**. With the real camera, tracking ran in the surgery screen on 2026-12-22 and jumped between the limbus and the dilated pupil; the fix is installed and still to be checked. To check on the device: whether the video frame covers the same field as the image on screen, the fit of the ring when the 4:3 image leaves black bars (the calculation has a test, the screen was never seen), heating and smoothness on the iPhone 12 Pro, and the slit lamp light |
-| Bench virtual eye (`Tools/olho-virtual.html`): an eye drawn on the Mac's screen, to point the iPhone at and test without a patient | ✅ verified 2026-12-03 **without a camera**: images of the page run through the app's limbus detector and vessel registration (same code, compiled on the Mac): limbus found less than 1 px from the drawn one, centered and off-center; a +10° rotation read as 9.99°, −7.5° as −7.37°, +10° with the image upside down as 10.01° and +10° with the eyelids 35% closed as 9.96°; closed eye, no limbus. Blinking every 1 s measured on the page: one blink every 1000 ms, stopping when turned off or reset. ⚠️ **not verified** with the iPhone pointed at the screen (focus, reflections, banding and screen flicker) |
+| Limbus tracking and detection on a real eye, at the slit lamp | ⚠️ **not verified**. With the real camera, tracking ran in the surgery screen on 2026-12-22 and jumped between the limbus and the dilated pupil; with the fix, on the same iPhone and pointed at the virtual eye, it stayed on the limbus (row above). To check on a real eye: whether the video frame covers the same field as the image on screen, the fit of the ring when the 4:3 image leaves black bars (the calculation has a test, the screen was never seen), heating and smoothness on the iPhone 12 Pro, and the slit lamp light |
+| Bench virtual eye (`Tools/olho-virtual.html`): an eye drawn on the Mac's screen, to point the iPhone at and test without a patient | ✅ verified 2026-12-03 **without a camera**: images of the page run through the app's limbus detector and vessel registration (same code, compiled on the Mac): limbus found less than 1 px from the drawn one, centered and off-center; a +10° rotation read as 9.99°, −7.5° as −7.37°, +10° with the image upside down as 10.01° and +10° with the eyelids 35% closed as 9.96°; closed eye, no limbus. Blinking every 1 s measured on the page: one blink every 1000 ms, stopping when turned off or reset. With the iPhone 12 Pro pointed at the screen (2026-12-22): tracking works, numbers in the row on tracking with a photo. ⚠️ **not verified** that way: the rotation **Auto** reads |
 | 180° toggle on the microscope's real optics | ⚠️ implemented, **not verified** on the optics |
 | Gyroscope drift over the course of a surgery | ⚠️ **not measured** |
 | Clinical validation vs manual marking (≥ 40 eyes) | ⏳ pending: 0 eyes recorded; the app now collects (step 5) and exports the CSV, protocol at the bottom |
@@ -445,7 +460,7 @@ and run. With a free Apple ID the app stops opening after 7 days; reinstall it f
 Minimum iOS 17, iPhone only, landscape only.
 
 The simulator has no camera: the app draws a **synthetic eye** with asymmetric vessels, and the
-surgery screen gets three purple controls: **Ciclo** (cyclo), the simulated cyclotorsion (±15°),
+surgery screen gets three purple controls: **Ciclo** (cyclo), the simulated cyclotorsion (±30°),
 to practice registration without a patient; **Olho** (eye), which moves the eye off-center so
 that tracking has something to follow; and **Pupila** (pupil), which opens already dilated, as
 in surgery. The synthetic eye does not move away from the center when the zoom goes up, as a
@@ -492,8 +507,9 @@ A quick check of registration and tracking:
    be the one on the page.
 4. With **Rastrear** on, choose a movement: the ring should follow the limbus and never jump to
    the edge of the pupil.
-5. Rotate the eye well away from the ring, beyond 15°: the vessels should no longer match, and
-   the ring should stay where it was.
+5. Leave the surgery step, rotate the eye on the page to 25° and come back in: the ring should
+   stay where it is and the button should say *Gire até +25°*. Turn the overlay with two fingers
+   to about that value: it should change to *Rastreando*, and **Auto** should read about 25°.
 
 Set the screen brightness to maximum, dim the room and avoid reflections on the screen. What this
 exercises is the device path (camera, focus, tracking, registration) with a known answer. It does

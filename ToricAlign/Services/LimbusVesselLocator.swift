@@ -37,6 +37,10 @@ struct LimbusVesselLocator {
     /// coincidência é bem mais rara).
     static let correlationToFind = 0.70
     static let correlationToFollow = 0.60
+    /// Semelhança mínima para dizer que o olho está girado além da janela. Em
+    /// olhos desenhados, os vasos de outra pessoa chegam a 0,73 em algum giro, e
+    /// os do próprio olho girado ficam de 0,87 para cima.
+    static let correlationToTellTurn = 0.80
     /// Os vasos têm de bater a até tantos graus do giro em que o cirurgião pôs
     /// o overlay: a mesma janela do Auto.
     static let rotationWindowDeg = 15
@@ -85,22 +89,41 @@ struct LimbusVesselLocator {
         guard let image = frame.redness else { return LimbusReading(estimate: nil, correlation: nil) }
         let width = Double(image.width)
         let height = Double(image.height)
-        var candidates: [Candidate] = []
-        let window = Self.window(around: Int(ring.rotationDeg.rounded()))
         let ringDisc = Disc(x: ring.centerX * width, y: ring.centerY * height,
                             radius: ring.radiusFraction * width)
-        candidates += scan(image, around: ringDisc, sizes: 0.8...1.25, reach: 3, rotations: window)
+        var scanned = scan(image, around: ringDisc, sizes: 0.8...1.25, reach: 3)
         if let edge = LimbusDetector.detect(in: frame.gray) {
             let edgeDisc = Disc(x: edge.centerX * width, y: edge.centerY * height,
                                 radius: edge.radiusFraction * width)
-            candidates += scan(image, around: edgeDisc, sizes: 0.9...2.7, reach: 2, rotations: window)
+            scanned += scan(image, around: edgeDisc, sizes: 0.9...2.7, reach: 2)
         }
-        let best = candidates.sorted { $0.correlation > $1.correlation }
-            .prefix(Self.candidatesToClimb)
+        let window = Self.window(around: Int(ring.rotationDeg.rounded()))
+        let best = candidates(among: scanned, rotations: window, keeping: Self.candidatesToClimb)
             .compactMap { climbed(image, from: $0.disc, rotationDeg: $0.rotationDeg,
-                                  steps: [0.04, 0.02, 0.01], within: window) }
+                                  steps: Self.searchSteps, within: window) }
             .max { $0.correlation < $1.correlation }
-        return reading(of: best, in: frame, atLeast: Self.correlationToFind, within: window)
+        var found = reading(of: best, in: frame, atLeast: Self.correlationToFind, within: window)
+        if found.estimate == nil {
+            found.turnedEye = turnedEye(in: frame, image, among: scanned, outside: window)
+        }
+        return found
+    }
+
+    /// Nada bateu na janela do anel: os vasos batem com o olho girado mais que
+    /// ela? As provas são as mesmas duas de `reading(of:)`, com um mínimo mais
+    /// alto, porque num círculo inteiro de giros a coincidência é mais fácil.
+    private func turnedEye(in frame: TrackingFrame, _ image: RednessImage, among scanned: [ScannedDisc],
+                           outside window: ClosedRange<Int>) -> VesselMatch? {
+        let others = (window.upperBound + 1)...(window.lowerBound + 359)
+        let best = candidates(among: scanned, rotations: others, keeping: Self.turnedCandidatesToClimb)
+            .compactMap { climbed(image, from: $0.disc, rotationDeg: $0.rotationDeg,
+                                  steps: Self.searchSteps, within: others) }
+            .max { $0.correlation < $1.correlation }
+        let found = reading(of: best, in: frame, atLeast: Self.correlationToTellTurn, within: others)
+        guard let match = found.estimate?.vesselMatch,
+              match.correlation >= Self.correlationToTellTurn else { return nil }
+        return VesselMatch(correlation: match.correlation,
+                           rotationDeg: AxisMath.normalizedRotationDeg(match.rotationDeg))
     }
 
     /// Segue o olho a partir de onde ele estava no quadro anterior.
@@ -133,7 +156,17 @@ struct LimbusVesselLocator {
         let rotationDeg: Int
     }
 
+    /// Um círculo da varredura com a assinatura grossa já lida: é a parte cara,
+    /// e serve para comparar com a foto em qualquer giro.
+    private struct ScannedDisc {
+        let disc: Disc
+        let signature: [Float]
+    }
+
     private static let candidatesToClimb = 6
+    private static let turnedCandidatesToClimb = 3
+    /// Passos da subida numa busca nova, em fração do raio.
+    private static let searchSteps = [0.04, 0.02, 0.01]
     /// Passos da varredura: centro em fração do raio, raio em proporção.
     private static let centerStep = 0.08
     private static let sizeStep = 1.06
@@ -145,7 +178,7 @@ struct LimbusVesselLocator {
     /// Varredura grossa em volta de um círculo de partida: `reach` passos de
     /// centro para cada lado, em cada tamanho da faixa.
     private func scan(_ image: RednessImage, around seed: Disc, sizes: ClosedRange<Double>,
-                      reach: Int, rotations: ClosedRange<Int>) -> [Candidate] {
+                      reach: Int) -> [ScannedDisc] {
         let discs = stride(from: log(sizes.lowerBound), through: log(sizes.upperBound),
                            by: log(Self.sizeStep)).flatMap { size -> [Disc] in
             let radius = seed.radius * exp(size)
@@ -157,14 +190,22 @@ struct LimbusVesselLocator {
                 }
             }
         }
+        return discs.compactMap { disc in
+            VesselSignature.coarse(of: image, around: disc).map { ScannedDisc(disc: disc, signature: $0) }
+        }
+    }
+
+    /// Os círculos da varredura em que os vasos mais bateram, nos giros dados.
+    private func candidates(among scanned: [ScannedDisc], rotations: ClosedRange<Int>,
+                            keeping limit: Int) -> [Candidate] {
         let step = VesselSignature.coarseStepDeg
         let shifts = Int((Double(rotations.lowerBound) / Double(step)).rounded(.down))
             ... Int((Double(rotations.upperBound) / Double(step)).rounded(.up))
-        return discs.compactMap { disc in
-            guard let live = VesselSignature.coarse(of: image, around: disc) else { return nil }
-            let best = VesselSignature.bestShift(reference: coarse, live: live, shifts: shifts)
-            return Candidate(disc: disc, correlation: best.correlation, rotationDeg: best.shift * step)
+        let compared = scanned.map { item in
+            let best = VesselSignature.bestShift(reference: coarse, live: item.signature, shifts: shifts)
+            return Candidate(disc: item.disc, correlation: best.correlation, rotationDeg: best.shift * step)
         }
+        return Array(compared.sorted { $0.correlation > $1.correlation }.prefix(limit))
     }
 
     /// Sobe, passo a passo, para o vizinho em que os vasos batem melhor,

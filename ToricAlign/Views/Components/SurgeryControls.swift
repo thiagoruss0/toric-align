@@ -9,16 +9,20 @@ extension View {
 
 /// Liga e desliga o rastreio do limbo na cirurgia e diz o que ele está
 /// fazendo: procurando o olho ou à espera de conferência (laranja), seguindo
-/// um olho em movimento (amarelo) ou parado sobre ele (verde).
+/// um olho em movimento (amarelo) ou parado sobre ele (verde). Com o olho girado
+/// além da janela, diz até onde girar o overlay (laranja).
 struct LimbusTrackingToggle: View {
     @Binding var isOn: Bool
     var status: LimbusTrackingStatus
     /// Há foto de referência: o rastreio procura os vasos dela.
     var matchesVessels: Bool
+    /// Giro para perto do qual o overlay tem de ir. Nil quando não falta girar.
+    var turnTo: Double?
 
     var body: some View {
         Toggle(isOn: $isOn) {
-            Label(status.label(matchesVessels: matchesVessels), systemImage: "scope").font(.caption.bold())
+            Label(status.label(matchesVessels: matchesVessels, turnTo: turnTo), systemImage: "scope")
+                .font(.caption.bold())
         }
         .toggleStyle(.button)
         .tint(tint)
@@ -29,7 +33,8 @@ struct LimbusTrackingToggle: View {
     }
 
     private var tint: Color {
-        switch status {
+        if turnTo != nil, status != .off { return .orange }
+        return switch status {
         case .off, .steady: .green
         case .searching, .held: .orange
         case .moving: .yellow
@@ -92,7 +97,8 @@ struct SimulatorBenchRow: View {
     @Binding var eyeShift: Double
     @Binding var pupilShare: Double
 
-    private static let cyclotorsionRange = -15.0...15.0
+    /// Passa da janela do rastreio e do Auto (15°), para treinar também esse caso.
+    private static let cyclotorsionRange = -30.0...30.0
     private static let cyclotorsionStep = 0.5
 
     var body: some View {

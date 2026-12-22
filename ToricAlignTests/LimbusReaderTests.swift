@@ -84,6 +84,16 @@ final class LimbusReaderTests: XCTestCase {
         XCTAssertEqual(LimbusTrackingStatus.steady.label(matchesVessels: true), "Rastreando")
     }
 
+    /// Olho girado além da janela: o botão diz para onde girar, procurando ou
+    /// já seguindo o limbo. Desligado, volta a ser só o botão de ligar.
+    func testTheButtonSaysHowFarToTurnTheOverlay() {
+        for status in [LimbusTrackingStatus.searching, .moving, .steady] {
+            XCTAssertEqual(status.label(matchesVessels: true, turnTo: 24.6), "Gire até +25°")
+        }
+        XCTAssertEqual(LimbusTrackingStatus.searching.label(matchesVessels: true, turnTo: -31), "Gire até -31°")
+        XCTAssertEqual(LimbusTrackingStatus.off.label(matchesVessels: true, turnTo: 25), "Rastrear")
+    }
+
     // MARK: registro
 
     /// A linha guarda o que faltou para medir a oscilação de 22/12/2026: que
@@ -109,6 +119,15 @@ final class LimbusReaderTests: XCTestCase {
             ring: RingInFrame(centerX: 0.5, centerY: 0.5, radiusFraction: 0.2, rotationDeg: 0),
             isFollowed: false, tookMs: 40)
         XCTAssertEqual(line, "30;nada;0.410;;;;;;0.5000;0.5000;0.2000;0.00;0;40")
+    }
+
+    func testTheDiaryKeepsHowFarAnEyeOutsideTheWindowIsTurned() {
+        let turned = VesselMatch(correlation: 0.93, rotationDeg: 25)
+        let line = TrackingDiaryLine.reading(
+            atMs: 30, LimbusReading(estimate: nil, correlation: 0.47, turnedEye: turned),
+            ring: RingInFrame(centerX: 0.5, centerY: 0.5, radiusFraction: 0.2, rotationDeg: 0),
+            isFollowed: false, tookMs: 40)
+        XCTAssertEqual(line, "30;girado;0.470;25.00;;;;;0.5000;0.5000;0.2000;0.00;0;40")
     }
 }
 

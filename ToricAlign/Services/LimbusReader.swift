@@ -7,6 +7,10 @@ struct LimbusReading: Equatable {
     let estimate: LimbusDetector.Estimate?
     /// Semelhança dos vasos com a foto (−1…1). Nil quando não há foto.
     let correlation: Double?
+    /// Os vasos da foto estão em volta do limbo, mas com o olho girado além da
+    /// janela do anel. Só informa quanto falta girar o overlay: não é um círculo
+    /// que o anel possa seguir, e por isso `estimate` fica nil.
+    var turnedEye: VesselMatch?
 }
 
 /// Como a tela de cirurgia acha o limbo em cada quadro.

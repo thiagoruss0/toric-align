@@ -38,9 +38,13 @@ enum LimbusTrackingStatus: Equatable {
     }
 
     /// Texto do botão. `matchesVessels` diz se há foto de referência para
-    /// comparar: aí o que se procura são os vasos dela.
-    func label(matchesVessels: Bool) -> String {
-        switch self {
+    /// comparar: aí o que se procura são os vasos dela. `turnTo` é o giro para
+    /// perto do qual o overlay tem de ir, quando o olho está girado além da
+    /// janela (`TurnedEyeWatch`): passa na frente do resto, porque até lá o eixo
+    /// desenhado está longe do olho, mesmo com o anel no limbo.
+    func label(matchesVessels: Bool, turnTo: Double? = nil) -> String {
+        if let turnTo, self != .off { return String(format: "Gire até %+.0f°", turnTo) }
+        return switch self {
         case .off: "Rastrear"
         case .searching: matchesVessels ? "Procurando vasos" : "Procurando olho"
         case .held: "Confira o círculo"

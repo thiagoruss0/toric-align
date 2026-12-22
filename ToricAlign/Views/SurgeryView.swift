@@ -35,6 +35,8 @@ struct SurgeryView: View {
     @State private var vesselLocator: LimbusVesselLocator?
     /// Leituras seguidas em que os vasos não bateram com a foto.
     @State private var unmatchedReadings = 0
+    /// O olho está girado além do que o overlay compensa? (ver `TurnedEyeWatch`)
+    @State private var turnedEye = TurnedEyeWatch()
     /// Lembrado entre usos, separado do rastreio da captura.
     @AppStorage("surgeryLimbusTracking") private var trackingEnabled = true
 
@@ -198,6 +200,7 @@ struct SurgeryView: View {
             }
             await prepareVesselLocator()
             unmatchedReadings = 0
+            turnedEye = TurnedEyeWatch()
             await tracker.run(frames: { await currentFrame() }, reader: {
                 let reader = frameReader
                 return { reader.read($0, after: $1, wholeFrame: $2) }
@@ -434,7 +437,7 @@ struct SurgeryView: View {
             }
 
             LimbusTrackingToggle(isOn: $trackingEnabled, status: trackingStatus,
-                                 matchesVessels: vesselLocator != nil)
+                                 matchesVessels: vesselLocator != nil, turnTo: overlayTurnTarget)
             if trackingStatus == .held {
                 AcceptHeldCircleButton { acceptHeldCircle() }
             }
@@ -646,9 +649,20 @@ struct SurgeryView: View {
                                      tookMs: tookMs)
         guard vesselLocator != nil else { return }
         unmatchedReadings = reading.estimate == nil ? unmatchedReadings + 1 : 0
-        if unmatchedReadings == Self.unmatchedReadingsToWarn {
+        let wasTurned = overlayTurnTarget != nil
+        turnedEye = turnedEye.after(reading, ring: ring)
+        if overlayTurnTarget != nil {
+            if !wasTurned { notes = notes.reminding(.warning(SurgeryNoteText.turnedEyeNote)) }
+        } else if unmatchedReadings == Self.unmatchedReadingsToWarn {
             notes = notes.reminding(.warning(SurgeryNoteText.unmatchedVesselsNote))
         }
+    }
+
+    /// Para que giro do overlay o olho está apontando, quando está longe demais
+    /// do atual para o rastreio e o Auto procurarem ali. Na imagem girada 180°,
+    /// o quadro está a 180° da tela.
+    private var overlayTurnTarget: Double? {
+        turnedEye.eyeRotationDeg.map { MotionService.normalizeDeg($0 - (flip180 ? 180 : 0)) }
     }
 
     /// Quadro mais recente, reduzido, para o rastreio.
