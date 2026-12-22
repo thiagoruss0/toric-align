@@ -34,7 +34,10 @@ struct OutcomeView: View {
 
                     Divider()
 
-                    deviationPanel(targetAxisDeg: surgicalCase.targetAxisDeg)
+                    DeviationPanel(targetAxisDeg: surgicalCase.targetAxisDeg,
+                                   finalAxisDeg: finalAxis,
+                                   manualAxisDeg: hasManual ? manualAxis : nil,
+                                   residualCylinderD: hasResidual ? residualCylinder : nil)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(Color.black)
                 }
@@ -77,7 +80,7 @@ struct OutcomeView: View {
                 Toggle("Cilindro residual medido", isOn: $hasResidual)
                 if hasResidual {
                     Stepper(value: $residualCylinder, in: 0...6, step: 0.25) {
-                        Text("Cilindro residual: \(diopters(residualCylinder))")
+                        Text("Cilindro residual: \(DeviationPanel.diopters(residualCylinder))")
                             .monospacedDigit()
                     }
                 }
@@ -132,57 +135,7 @@ struct OutcomeView: View {
         .font(.caption.monospacedDigit())
     }
 
-    // MARK: painel do desvio
-
-    private func deviationPanel(targetAxisDeg: Double?) -> some View {
-        VStack(spacing: 18) {
-            if let target = targetAxisDeg {
-                let deviation = AxisMath.signedDifferenceDeg(from: target, to: finalAxis)
-                let onGoal = abs(deviation) <= Validation.goalDeviationDeg
-
-                Text(String(format: "Eixo alvo %.1f°  ·  LIO %.1f°", target, finalAxis))
-                    .font(.title3.monospacedDigit())
-                    .foregroundStyle(.secondary)
-
-                VStack(spacing: 4) {
-                    Text("Desvio app → LIO")
-                        .font(.headline)
-                        .foregroundStyle(.secondary)
-                    Text(String(format: "%+.1f°", deviation))
-                        .font(.system(size: 64, weight: .bold).monospacedDigit())
-                        .foregroundStyle(onGoal ? .green : .orange)
-                    Text(String(format: "meta ≤ %.0f° · perda estimada do efeito tórico ≈ %.0f %%",
-                                Validation.goalDeviationDeg,
-                                AxisMath.estimatedToricLossPercent(forDeviationDeg: deviation)))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-
-                if hasManual {
-                    let manualDeviation = AxisMath.signedDifferenceDeg(from: target, to: manualAxis)
-                    Text(String(format: "Marca manual %.1f° → desvio %+.1f°", manualAxis, manualDeviation))
-                        .font(.title3.monospacedDigit())
-                }
-
-                if hasResidual {
-                    Text("Cilindro residual \(diopters(residualCylinder))")
-                        .font(.title3.monospacedDigit())
-                        .foregroundStyle(residualCylinder <= Validation.goalResidualCylinderD ? .green : .orange)
-                }
-            } else {
-                ContentUnavailableView("Sem eixo alvo",
-                                       systemImage: "doc.richtext",
-                                       description: Text("Defina o eixo alvo no Planejamento para calcular o desvio."))
-            }
-        }
-        .padding(24)
-    }
-
     // MARK: estado
-
-    private func diopters(_ value: Double) -> String {
-        String(format: "%.2f D", value).replacingOccurrences(of: ".", with: ",")
-    }
 
     private func loadExisting() {
         guard !loaded, let surgicalCase else { return }

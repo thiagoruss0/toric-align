@@ -24,7 +24,7 @@ Status: **v0.3.13** (`MARKETING_VERSION`), on the iPhone 12 Pro as a development
 since 2026-12-21, to record and check the hand gestures; **not yet checked under the
 microscope** and not validated on real eyes. Before that the device ran v0.3.12 (commit
 `a29b991`). 0.3.11 was a device-only build with no commit of its own. iOS 17+, iPhone only,
-landscape only, 318 unit tests (including a replay of the 185 two-finger touches recorded on
+landscape only, 321 unit tests (including a replay of the 185 two-finger touches recorded on
 the iPhone).
 
 ## Why it exists (evidence)
@@ -344,7 +344,7 @@ reference photo. It is a digital Mendez ring for a quick check.
 | Criterion | Status |
 |---|---|
 | Builds for the simulator (synthetic eye) | ✅ verified 2026-12-03 (`BUILD SUCCEEDED`, Xcode 27.2, iPhone 17 Pro) |
-| Unit tests | ✅ 318/318 passing (2026-12-22, iPhone 17 Pro simulator) |
+| Unit tests | ✅ 321/321 passing (2026-12-22, iPhone 17 Pro simulator) |
 | Bundle reports the project version (`CFBundleShortVersionString`) | ✅ verified 2026-12-03: the built app reports 0.3.13 in the simulator (bundle `Info.plist`); the iPhone 12 Pro also reports 0.3.13 (`devicectl device info apps`, 2026-12-22) |
 | Rejects a registration whose rotation is outside the search window | ✅ verified: 137 edge cases, all with low confidence |
 | Minimal case (name + eye); axis only in planning | ✅ implemented |
