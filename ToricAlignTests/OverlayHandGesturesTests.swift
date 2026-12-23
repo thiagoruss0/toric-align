@@ -18,6 +18,7 @@ final class OverlayHandGesturesTests: XCTestCase {
         var placement: SurgeryOverlayPlacement
         var rotationDeg = 0.0
         var trackerOwnsPlacement = false
+        var trackerOwnsRotation = false
         var remindedTrackedPlacement = false
 
         mutating func drag(_ dx: CGFloat, _ dy: CGFloat = 0) {
@@ -42,7 +43,8 @@ final class OverlayHandGesturesTests: XCTestCase {
         }
 
         mutating func twist(_ gestureDeg: Double) {
-            let step = hand.twisting(from: rotationDeg, gestureDeg: gestureDeg)
+            let step = hand.twisting(from: rotationDeg, gestureDeg: gestureDeg,
+                                     trackerOwnsRotation: trackerOwnsRotation)
             hand = step.hand
             rotationDeg = MotionService.normalizeDeg(step.rotationDeg)
         }
@@ -599,5 +601,63 @@ final class OverlayHandGesturesTests: XCTestCase {
         XCTAssertTrue(hand.afterDragEnded(translation: CGSize(width: 20, height: -20),
                                           trackerOwnsPlacement: true).remindsTrackedPlacement,
                       "20 para o lado e 20 para cima são 28 pontos")
+    }
+}
+
+// MARK: giro com o olho rastreado
+
+extension OverlayHandGesturesTests {
+    /// Com o rastreio medindo o giro, dois dedos não mexem no eixo: um giro sem
+    /// querer viraria erro no eixo da LIO.
+    func testWithTheRotationTrackedATwistDoesNotTurnTheOverlay() {
+        var screen = newScreen()
+        screen.rotationDeg = 21.4
+        screen.trackerOwnsRotation = true
+        screen.twist(0)
+        screen.twist(-12)
+        XCTAssertEqual(screen.rotationDeg, 21.4, accuracy: 1e-9)
+        XCTAssertTrue(screen.hand.remindsTrackedRotation, "o gesto não agiu: a tela tem de dizer por quê")
+        XCTAssertFalse(screen.hand.afterTwistEnded().remindsTrackedRotation)
+    }
+
+    func testASmallIgnoredTwistDoesNotRemind() {
+        var screen = newScreen()
+        screen.trackerOwnsRotation = true
+        screen.twist(2)
+        XCTAssertFalse(screen.hand.remindsTrackedRotation, "dois graus são um esbarrão")
+    }
+
+    /// O rastreio assume no meio do giro (foi assim no iPhone em 23/12/2026) e
+    /// perde o olho em seguida: os dedos, já girados, não voltam a valer até
+    /// saírem do vidro.
+    func testATwistTheTrackerTookOverStaysWithoutEffectUntilTheFingersLift() {
+        var screen = newScreen()
+        screen.twist(0)
+        screen.twist(-9)
+        XCTAssertEqual(screen.rotationDeg, 9, accuracy: 1e-9)
+
+        screen.trackerOwnsRotation = true
+        screen.rotationDeg = 25
+        screen.twist(-10)
+        screen.trackerOwnsRotation = false
+        screen.twist(-20)
+        XCTAssertEqual(screen.rotationDeg, 25, accuracy: 1e-9)
+
+        screen.hand = screen.hand.afterTwistEnded()
+        screen.twist(0)
+        screen.twist(-2)
+        XCTAssertEqual(screen.rotationDeg, 27, accuracy: 1e-9, "um toque novo volta a girar")
+    }
+
+    /// Resto de giro numa pinça: ele é desfeito, e não há o que lembrar.
+    func testAnUndoneTwistTheTrackerIgnoredChangesNothingAndDoesNotRemind() {
+        var screen = newScreen()
+        screen.rotationDeg = 21.4
+        screen.trackerOwnsRotation = true
+        screen.twist(0)
+        screen.twist(8)
+        screen.undoTwist()
+        XCTAssertEqual(screen.rotationDeg, 21.4, accuracy: 1e-9)
+        XCTAssertFalse(screen.hand.remindsTrackedRotation)
     }
 }

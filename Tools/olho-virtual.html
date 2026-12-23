@@ -112,6 +112,13 @@
   </div>
 
   <div class="row">
+    <label class="title" for="tilt">Inclinação do olho <output id="tiltOut"></output></label>
+    <input id="tilt" data-state="tilt" type="range" min="0" max="20" step="1">
+    <p class="hint">Encolhe o olho no sentido de 45°, como se o aparelho o visse de lado.
+      Aponte o iPhone bem de frente: a inclinação dele soma a esta.</p>
+  </div>
+
+  <div class="row">
     <label class="title" for="pupil">Pupila <output id="pupilOut"></output></label>
     <input id="pupil" data-state="pupil" type="range" min="20" max="75" step="1">
   </div>
@@ -197,11 +204,12 @@
   const AUTO_BLINK_EVERY_MS = 1000;
   const JUMP_EVERY_MS = 1600;
   const TORSION_LIMIT = 30;
+  const TILT_TOWARD_DEG = 45;     // o 0° e o 90° são os que mais mudam
   const TORSION_KEY_STEP = 0.5;
   const TORSION_KEY_BIG_STEP = 5;
 
   const DEFAULTS = Object.freeze({
-    motion: 'parado', torsion: 0, pupil: 38, lids: 0, size: 22,
+    motion: 'parado', torsion: 0, tilt: 0, pupil: 38, lids: 0, size: 22,
     scale: true, glint: true, iol: false, iolAxis: 90, flip: false, real: false,
     baseX: 0, baseY: 0,
     autoBlinkSince: null,         // instante em que o piscar automático foi ligado
@@ -343,6 +351,19 @@
     const ratio = window.devicePixelRatio || 1;
     canvas.width = Math.round(canvas.clientWidth * ratio);
     canvas.height = Math.round(canvas.clientHeight * ratio);
+  }
+
+  /// Ângulo em que uma direção da tela aparece com o olho inclinado.
+  function tiltedAngle(deg) {
+    const a = toRad(deg - TILT_TOWARD_DEG);
+    const seen = Math.atan2(Math.sin(a), Math.cos(a) * Math.cos(toRad(state.tilt)));
+    return seen * 180 / Math.PI + TILT_TOWARD_DEG;
+  }
+
+  function applyTilt() {
+    ctx.rotate(-toRad(TILT_TOWARD_DEG));
+    ctx.scale(Math.cos(toRad(state.tilt)), 1);
+    ctx.rotate(toRad(TILT_TOWARD_DEG));
   }
 
   // ---- movimento e pálpebras ------------------------------------------------
@@ -580,6 +601,7 @@
     drawSclera(R);
 
     ctx.save();
+    applyTilt();
     ctx.rotate(-toRad(state.torsion));      // positivo = anti-horário na tela
     drawVessels(R);
     drawIris(R);
@@ -615,6 +637,7 @@
     for (const control of boundControls) writeControl(control, state[control.dataset.state]);
 
     $('pupilOut').textContent = state.pupil + ' %';
+    $('tiltOut').textContent = state.tilt + '°';
     $('lidsOut').textContent = state.lids + ' %';
     $('sizeOut').textContent = state.real ? '12 mm (real)' : state.size + ' %';
     $('iolOut').textContent = state.iolAxis + '°';
@@ -630,7 +653,7 @@
 
     const notes = [];
     if (state.iol) {
-      const onScreen = normalizedAxis(state.iolAxis + state.torsion);
+      const onScreen = normalizedAxis(tiltedAngle(state.iolAxis + state.torsion));
       notes.push(`LIO: <b>${state.iolAxis}°</b> no olho · <b>${fmt(onScreen)}°</b> na tela`);
     }
     if (state.flip) notes.push('Imagem invertida: ligue o <b>180°</b> no app');

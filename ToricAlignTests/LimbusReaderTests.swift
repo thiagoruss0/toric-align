@@ -84,14 +84,18 @@ final class LimbusReaderTests: XCTestCase {
         XCTAssertEqual(LimbusTrackingStatus.steady.label(matchesVessels: true), "Rastreando")
     }
 
-    /// Olho girado além da janela: o botão diz para onde girar, procurando ou
-    /// já seguindo o limbo. Desligado, volta a ser só o botão de ligar.
-    func testTheButtonSaysHowFarToTurnTheOverlay() {
-        for status in [LimbusTrackingStatus.searching, .moving, .steady] {
-            XCTAssertEqual(status.label(matchesVessels: true, turnTo: 24.6), "Gire até +25°")
+    /// O anel segue o limbo, mas os vasos à vista não bastam para medir o giro: o
+    /// eixo está com a mão, e o botão não pode dizer só "Rastreando".
+    func testTheButtonSaysWhenTheRotationIsNotTracked() {
+        for status in [LimbusTrackingStatus.moving, .steady] {
+            XCTAssertEqual(status.label(matchesVessels: true, tracksRotation: false), "Confira o giro")
+            XCTAssertEqual(status.label(matchesVessels: true, tracksRotation: true), "Rastreando")
+            XCTAssertEqual(status.label(matchesVessels: false, tracksRotation: false), "Rastreando",
+                           "sem foto o rastreio nunca mede giro")
         }
-        XCTAssertEqual(LimbusTrackingStatus.searching.label(matchesVessels: true, turnTo: -31), "Gire até -31°")
-        XCTAssertEqual(LimbusTrackingStatus.off.label(matchesVessels: true, turnTo: 25), "Rastrear")
+        XCTAssertEqual(LimbusTrackingStatus.searching.label(matchesVessels: true, tracksRotation: false),
+                       "Procurando vasos")
+        XCTAssertEqual(LimbusTrackingStatus.off.label(matchesVessels: true, tracksRotation: false), "Rastrear")
     }
 
     // MARK: registro
@@ -101,12 +105,14 @@ final class LimbusReaderTests: XCTestCase {
     func testTheDiaryKeepsEachCircleFound() {
         var estimate = LimbusDetector.Estimate(centerX: 0.51, centerY: 0.48, radiusFraction: 0.18,
                                                aspect: 4.0 / 3.0, contrast: 0.31, coverage: 0.9)
-        estimate.vesselMatch = .init(correlation: 0.82, rotationDeg: 6.5)
+        estimate.vesselMatch = .init(correlation: 0.82, rotationDeg: 6.5, isRotationReliable: true,
+                                     stretch: LimbusStretch(horizontal: 0, diagonal: 0.02),
+                                     pointCorrelation: 0.87)
         let line = TrackingDiaryLine.reading(
             atMs: 1200, LimbusReading(estimate: estimate, correlation: 0.82),
             ring: RingInFrame(centerX: 0.5, centerY: 0.5, radiusFraction: 0.2, rotationDeg: 4),
             isFollowed: true, tookMs: 12)
-        XCTAssertEqual(line, "1200;vasos;0.820;6.50;0.310;0.5100;0.4800;0.1800;0.5000;0.5000;0.2000;4.00;1;12")
+        XCTAssertEqual(line, "1200;vasos;0.820;6.50;0.310;0.5100;0.4800;0.1800;0.5000;0.5000;0.2000;4.00;1;12;1;16.1;0.870")
         XCTAssertEqual(line.split(separator: ";", omittingEmptySubsequences: false).count,
                        TrackingDiaryLine.header.split(separator: ";").count)
     }
@@ -118,16 +124,20 @@ final class LimbusReaderTests: XCTestCase {
             atMs: 30, LimbusReading(estimate: nil, correlation: 0.41),
             ring: RingInFrame(centerX: 0.5, centerY: 0.5, radiusFraction: 0.2, rotationDeg: 0),
             isFollowed: false, tookMs: 40)
-        XCTAssertEqual(line, "30;nada;0.410;;;;;;0.5000;0.5000;0.2000;0.00;0;40")
+        XCTAssertEqual(line, "30;nada;0.410;;;;;;0.5000;0.5000;0.2000;0.00;0;40;;;")
     }
 
-    func testTheDiaryKeepsHowFarAnEyeOutsideTheWindowIsTurned() {
-        let turned = VesselMatch(correlation: 0.93, rotationDeg: 25)
+    /// O giro que não passou nas provas fica anotado, mas marcado: não foi por ele
+    /// que o overlay girou.
+    func testTheDiaryMarksARotationThatIsNotReliable() {
+        var estimate = LimbusDetector.Estimate(centerX: 0.51, centerY: 0.48, radiusFraction: 0.18,
+                                               aspect: 4.0 / 3.0, contrast: 0.31, coverage: 0.9)
+        estimate.vesselMatch = VesselMatch(correlation: 0.64, rotationDeg: 25.32)
         let line = TrackingDiaryLine.reading(
-            atMs: 30, LimbusReading(estimate: nil, correlation: 0.47, turnedEye: turned),
+            atMs: 30, LimbusReading(estimate: estimate, correlation: 0.64),
             ring: RingInFrame(centerX: 0.5, centerY: 0.5, radiusFraction: 0.2, rotationDeg: 0),
-            isFollowed: false, tookMs: 40)
-        XCTAssertEqual(line, "30;girado;0.470;25.00;;;;;0.5000;0.5000;0.2000;0.00;0;40")
+            isFollowed: true, tookMs: 40)
+        XCTAssertEqual(line, "30;vasos;0.640;25.32;0.310;0.5100;0.4800;0.1800;0.5000;0.5000;0.2000;0.00;1;40;0;0.0;")
     }
 }
 
@@ -148,6 +158,6 @@ extension LimbusReaderTests {
         XCTAssertEqual(lines.count, 3)
         XCTAssertTrue(lines[0].hasPrefix("# abertura "))
         XCTAssertEqual(String(lines[1]), TrackingDiaryLine.header)
-        XCTAssertTrue(lines[2].hasSuffix(";nada;;;;;;;0.5000;0.5000;0.2000;0.00;0;5"), String(lines[2]))
+        XCTAssertTrue(lines[2].hasSuffix(";nada;;;;;;;0.5000;0.5000;0.2000;0.00;0;5;;;"), String(lines[2]))
     }
 }

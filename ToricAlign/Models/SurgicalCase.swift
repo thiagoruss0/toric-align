@@ -60,13 +60,14 @@ struct IntraopData: Codable, Equatable, Hashable {
     /// Rotação total aplicada ao overlay (graus, anti-horário positivo), em
     /// (−180°, 180°]: ciclotorção + giro da montagem.
     var appliedRotationDeg: Double
-    /// O registro automático foi aceito (aplicado ao overlay) nesta cirurgia.
+    /// O giro veio do registro automático dos vasos nesta cirurgia: do rastreio,
+    /// que o aplica sozinho, ou do Auto aceito.
     var autoUsed: Bool
-    /// Rotação que o Auto propôs, quando aceito.
+    /// Rotação que o registro mediu, sem a correção do cirurgião.
     var autoRotationDeg: Double?
-    /// Correlação de pico (r) do Auto aceito.
+    /// Correlação (r) dessa medida.
     var autoCorrelation: Double?
-    /// Confiança do Auto aceito ("alta" ou "media", como o algoritmo nomeia).
+    /// Confiança dela ("alta" ou "media", como o algoritmo nomeia).
     var autoQuality: String?
     /// Estabilização por giroscópio ligada no momento da gravação.
     var gyroStabilized: Bool

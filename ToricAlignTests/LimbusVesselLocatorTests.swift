@@ -139,15 +139,18 @@ final class LimbusVesselLocatorTests: XCTestCase {
         }
     }
 
-    /// O giro do anel é a posição em que o cirurgião pôs a foto sobre o olho.
-    /// Os vasos têm de bater perto dela, na mesma janela que o Auto usa.
-    func testTheVesselsMustMatchNearTheRotationOfTheRing() throws {
+    /// Perto do giro do anel os vasos têm de bater 0,70 com a foto; longe dele, em
+    /// qualquer outro giro, 0,80 e com o giro medido dos dois lados do olho. Até
+    /// 22/12/2026 o olho a 40° não era achado; desde 23/12 o overlay gira junto.
+    func testTheLimbusIsFoundAtAnyRotationOfTheEye() throws {
         let locator = try locator()
         let turned = dilated.with { $0.torsionDeg = 40 }
         let live = try frame(turned)
-        XCTAssertNil(locator.find(in: live, around: ring(near: turned, rotationDeg: 0)).estimate)
-        let near = locator.find(in: live, around: ring(near: turned, rotationDeg: 33))
-        assertOnLimbus(try XCTUnwrap(near.estimate), of: turned)
+        for ringRotation in [0.0, 33] {
+            let found = locator.find(in: live, around: ring(near: turned, rotationDeg: ringRotation))
+            assertOnLimbus(try XCTUnwrap(found.estimate, "anel a \(ringRotation)°"), of: turned)
+            XCTAssertEqual(try XCTUnwrap(found.estimate?.vesselMatch).rotationDeg, 40, accuracy: 0.7)
+        }
     }
 
     /// Foto sem vaso nenhum não serve de referência, e o app tem de saber.

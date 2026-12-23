@@ -26,6 +26,8 @@ struct LimbusTrackState: Equatable {
     private(set) var hits = 0
     private(set) var misses = 0
     private(set) var isSteady = false
+    /// Quanto o olho está girado em relação à foto.
+    private(set) var rotation = EyeRotationTrack()
 
     var isLocked: Bool { estimate != nil && hits >= Self.hitsToLock }
 
@@ -37,18 +39,21 @@ struct LimbusTrackState: Equatable {
             var coasting = self
             coasting.misses += 1
             coasting.isSteady = false
+            coasting.rotation = rotation.updated(with: nil)
             return coasting
         }
         guard let current = estimate, Self.isSameTarget(current, detection) else {
             var restarted = LimbusTrackState()
             restarted.estimate = detection
             restarted.hits = 1
+            restarted.rotation = EyeRotationTrack().updated(with: detection.vesselMatch)
             return restarted
         }
         let weight = Self.smoothing
         var next = self
         next.misses = 0
         next.hits = hits + 1
+        next.rotation = rotation.updated(with: detection.vesselMatch)
         next.isSteady = Self.movement(from: current, to: detection) < Self.steadyShareOfRadius
         next.estimate = LimbusDetector.Estimate(
             centerX: current.centerX + (detection.centerX - current.centerX) * weight,

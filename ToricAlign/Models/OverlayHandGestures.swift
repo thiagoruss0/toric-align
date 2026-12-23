@@ -26,6 +26,9 @@ struct OverlayHandGestures: Equatable {
     /// Dois giros a menos disto um do outro são o mesmo giro (graus). Só
     /// absorve o arredondamento de quem guarda o giro entre −180° e 180°.
     private static let sameRotationToleranceDeg = 1e-6
+    /// Giro de dois dedos maior que isto, com o giro do olho rastreado, ganha o
+    /// lembrete de que o eixo é automático (graus).
+    static let trackedTwistHintDeg = 5.0
 
     /// Centro do overlay no começo do arrasto, descontado o que o dedo já
     /// tinha andado.
@@ -55,12 +58,21 @@ struct OverlayHandGestures: Equatable {
     /// ele que o overlay volta se o giro for desfeito.
     private var rotationBeforeTwistDeg: Double?
 
+    /// O giro em curso teve um aviso com o rastreio dono do eixo: fica sem efeito
+    /// até os dedos saírem, pela mesma razão que a pinça.
+    private var isTwistOffUntilItEnds = false
+    /// Quanto os dedos já giraram sem efeito nesse giro.
+    private var ignoredTwistDeg = 0.0
+
     /// O círculo do overlay como a mão o deixou no último aviso de arrasto
     /// ou de pinça.
     private var circleLeftByHand: LimbusOnScreen?
     /// O giro do overlay como a mão o deixou no último aviso de giro.
     private var rotationLeftByHandDeg: Double?
 
+    /// Um giro de propósito não agiu porque o eixo é do rastreio: ao acabar, a
+    /// tela deve dizer isso.
+    var remindsTrackedRotation: Bool { abs(ignoredTwistDeg) > Self.trackedTwistHintDeg }
     /// Há um giro de dois dedos em curso.
     var isTwisting: Bool { twistBaseDeg != nil }
 
@@ -172,8 +184,18 @@ struct OverlayHandGestures: Equatable {
     /// Se o giro que chega não é o que a mão deixou no último aviso, outra
     /// coisa o mudou no meio do gesto (o Auto, um botão de ajuste fino), e a
     /// mão segue a partir dele em vez de desfazê-lo.
-    func twisting(from rotationDeg: Double, gestureDeg: Double)
+    ///
+    /// Com o olho rastreado e o giro medido o eixo é do rastreio, e os dedos não
+    /// giram: nem neste aviso nem nos seguintes, até saírem.
+    func twisting(from rotationDeg: Double, gestureDeg: Double,
+                  trackerOwnsRotation: Bool = false)
         -> (hand: OverlayHandGestures, rotationDeg: Double) {
+        if trackerOwnsRotation || isTwistOffUntilItEnds {
+            var ignoring = withoutTwistBase()
+            ignoring.isTwistOffUntilItEnds = true
+            ignoring.ignoredTwistDeg = gestureDeg
+            return (ignoring, rotationDeg)
+        }
         let othersChangedIt = rotationLeftByHandDeg.map {
             !Self.isSameRotation($0, rotationDeg)
         } ?? true
@@ -194,10 +216,19 @@ struct OverlayHandGestures: Equatable {
         -> (hand: OverlayHandGestures, rotationDeg: Double) {
         let handLeftIt = rotationLeftByHandDeg.map { Self.isSameRotation($0, rotationDeg) } ?? false
         let restored = handLeftIt ? rotationBeforeTwistDeg ?? rotationDeg : rotationDeg
-        return (afterTwistEnded(), restored)
+        var next = withoutTwistBase()
+        next.ignoredTwistDeg = 0
+        return (next, restored)
     }
 
     func afterTwistEnded() -> OverlayHandGestures {
+        var next = withoutTwistBase()
+        next.isTwistOffUntilItEnds = false
+        next.ignoredTwistDeg = 0
+        return next
+    }
+
+    private func withoutTwistBase() -> OverlayHandGestures {
         var next = self
         next.twistBaseDeg = nil
         next.rotationBeforeTwistDeg = nil

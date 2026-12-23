@@ -15,14 +15,18 @@
 		066833CB9997E2BAD36190D5 /* CameraZoomTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 789C45BB2335FA314DA633AA /* CameraZoomTests.swift */; };
 		0958EE865BDA6E61C42411C8 /* MotionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D052E0059BF0E808990B40ED /* MotionService.swift */; };
 		0BFB1FB5069DF16DB861F980 /* SyntheticEyeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5676EB789B9A83FC04AA49E8 /* SyntheticEyeView.swift */; };
+		0D24D7B774CD50D2ED916232 /* VesselPlaneFit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51D38C4375979E6113B57CA2 /* VesselPlaneFit.swift */; };
+		1203A4E21119741D919EA85A /* EyeRotationTrack.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE56FE887882CF0E232C4BD0 /* EyeRotationTrack.swift */; };
 		183B7168C3B67BCB2B17540B /* CameraService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45086ED33BFA52EEE41D71A2 /* CameraService.swift */; };
 		1B38D6781DED8FA756C08C0F /* GestureDiary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 189E0685803BC9C130331767 /* GestureDiary.swift */; };
 		1C5D2DB7884739AEDB88C6DA /* GhostIrisCutout.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE3FD40244BF5373BAE9AA88 /* GhostIrisCutout.swift */; };
 		1FD4B9BE68A644C29B132AA8 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C79082C45F6182F244F51513 /* HomeView.swift */; };
+		225EE270B239E821055AFD72 /* SurgeryRotation.swift in Sources */ = {isa = PBXBuildFile; fileRef = C014248F48240C5A1D1B7A9E /* SurgeryRotation.swift */; };
 		2AA4ECEC87B0D9050D0C3FB8 /* LimbusVesselLocator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CDF9747D22DAA90AA32F037 /* LimbusVesselLocator.swift */; };
 		2C1C10377DC4FCA1BA20E10E /* SurgeryControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = A710ED5BDE13615C409FA610 /* SurgeryControls.swift */; };
 		2DD9DC612B27ED43B3CAD058 /* HandTouchesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A3077F1ACD0960B9B5D26CE /* HandTouchesTests.swift */; };
 		3465B2D2BC22872C3F76F9AF /* TrackingDiary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 397BE0F880381975386B44E6 /* TrackingDiary.swift */; };
+		3482296A9CCF566CD2499F2C /* EyeRotationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EF6FA9ACAF5240ED4101B59 /* EyeRotationTests.swift */; };
 		3BF1B9DD2F2F5677E3B55880 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 193C65C0426D25595D3C0E12 /* Assets.xcassets */; };
 		44BE46AF47701D324173F06A /* SurgeryOverlayPlacementTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D274BC30FF4AD0D9C143AA9 /* SurgeryOverlayPlacementTests.swift */; };
 		44FBEB86492BDB9B65916BBA /* SearchWindowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 731C55FA1EB5683009F24483 /* SearchWindowTests.swift */; };
@@ -35,8 +39,8 @@
 		5F225A423EC70C4CC540E84E /* ToricAlignApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BD47E6E064EF9D8ACDB72B3 /* ToricAlignApp.swift */; };
 		5FAF15FC44671A8D16B21E55 /* DiagnosticFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7BADDD78F6F076DBE6E11E8 /* DiagnosticFile.swift */; };
 		60658E12EB112DCC69883A1D /* TrackingFrame.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27E4500C2D6E71F5E71E6D5C /* TrackingFrame.swift */; };
-		6369CEC77E01521AA2F7C454 /* TurnedEyeWatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3585F258E3E693F43D0FC4A2 /* TurnedEyeWatch.swift */; };
 		65B395EB69FFF7E1DB7FB639 /* TwoFingerMotionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A8AD232BDDA0CAAB7CC40B7 /* TwoFingerMotionTests.swift */; };
+		6806FBF1A0ADC1AC6B6C9D12 /* TiltedEyeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45FB8CEFC948932E77996B99 /* TiltedEyeTests.swift */; };
 		74D9484C8848E00936DB081E /* CaseTransfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D744FD2F2C4BF768FE341AA6 /* CaseTransfer.swift */; };
 		766E919460C91AC189707EE8 /* LayerFingers.swift in Sources */ = {isa = PBXBuildFile; fileRef = F515BF45AA43B9B03B4D5B2E /* LayerFingers.swift */; };
 		767EFF861271D5A5C00583F8 /* DeviationPanelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BA8DD8163BBF1FAC31544EA /* DeviationPanelTests.swift */; };
@@ -45,11 +49,15 @@
 		8AE564967C0A02665641B67D /* OutcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 087998E445FA1F382A1E680E /* OutcomeView.swift */; };
 		8B710694698676A0C279AD0E /* CaseDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2E3F923F6D50C63C8A64021 /* CaseDetailView.swift */; };
 		912B58309BA824B80F637E22 /* toques-gravados.csv in Resources */ = {isa = PBXBuildFile; fileRef = AD75A59A8B51836DD3A22AFD /* toques-gravados.csv */; };
+		9368A67C19A728F30B2F89F6 /* LimbusStretch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C768165DF85BC4FAE55A124 /* LimbusStretch.swift */; };
 		962FCA40E5747B40AE8CEBF5 /* IncisionGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04384314913921BA145DB4EE /* IncisionGeometry.swift */; };
 		9A4DEAA2F537C7ECD500730B /* VesselRegistration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A4C98A2B28A03F84AE86E5B /* VesselRegistration.swift */; };
 		9AA74C8DBE14F66B98AA7502 /* DrawnEye.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE3DC508D7BAB9617CA82DF7 /* DrawnEye.swift */; };
 		9AD124E82F0E290731E6E5C2 /* PlanningView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75C7D51EDA8168548B08AF30 /* PlanningView.swift */; };
+		9C2945524C80D722220A55B3 /* SurgeryRotationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DEDC07622FB28FF0FB80B73 /* SurgeryRotationTests.swift */; };
+		A13E285C4A5D2660DD381EAC /* VesselSignature.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BAA70A2BE3CEAE16D6B88EE /* VesselSignature.swift */; };
 		A557CC71081C904265D2D25E /* HandTouchesAllRecordedTouchesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3B0C2F283965DF6F7D47CFB /* HandTouchesAllRecordedTouchesTests.swift */; };
+		A92FF951DC4D3694EEC20F6F /* TiltedEye.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3556E423774A9DE36724158 /* TiltedEye.swift */; };
 		AC86B7B99B5058F8D1E86314 /* GestureDiaryLineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A948B01F9CFAF9F8676336A3 /* GestureDiaryLineTests.swift */; };
 		AF562EFA4A7EE00EE620DE2C /* HandTouches.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C150406C05C8E9E5377A520 /* HandTouches.swift */; };
 		B046682E1A345552BDB05A63 /* LimbusReaderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54CAD4538E7A9F9FC8B17D45 /* LimbusReaderTests.swift */; };
@@ -75,7 +83,6 @@
 		E8CAAC6EF4E7E663318BA289 /* SurgeryOverlayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FED9D781ED5F5B8EA445E41E /* SurgeryOverlayTests.swift */; };
 		EB86E0872847B9C66CA20BBA /* CaseEyeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F5C75F3FAEA0FE6B6120630 /* CaseEyeTests.swift */; };
 		EDAD9008D514755A9FB61D32 /* HandGestureLayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01766B1E738B54AA873257DB /* HandGestureLayer.swift */; };
-		EFCB5154597F1AF950041DE8 /* TurnedEyeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77700F7B0458131994A03352 /* TurnedEyeTests.swift */; };
 		EFFE2866BBAC02DCC5536A4E /* LimbusTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80990E7EFAF0BC90635DC7BC /* LimbusTracker.swift */; };
 		F79E538F75C9F809F4A8CA21 /* DeviationPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDBB5ADA7EDD96AD481107E0 /* DeviationPanel.swift */; };
 		F8B41F79D8E6CBCA7FA98D7B /* LayerFingersTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12C45680F695AA3CEED8A818 /* LayerFingersTests.swift */; };
@@ -111,17 +118,21 @@
 		193C65C0426D25595D3C0E12 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		1A8AD232BDDA0CAAB7CC40B7 /* TwoFingerMotionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TwoFingerMotionTests.swift; sourceTree = "<group>"; };
 		1D274BC30FF4AD0D9C143AA9 /* SurgeryOverlayPlacementTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SurgeryOverlayPlacementTests.swift; sourceTree = "<group>"; };
+		1DEDC07622FB28FF0FB80B73 /* SurgeryRotationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SurgeryRotationTests.swift; sourceTree = "<group>"; };
 		1EF463C0F6DBF3FA844DB966 /* LimbusTrackingStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LimbusTrackingStatus.swift; sourceTree = "<group>"; };
 		1F5C75F3FAEA0FE6B6120630 /* CaseEyeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaseEyeTests.swift; sourceTree = "<group>"; };
 		27E4500C2D6E71F5E71E6D5C /* TrackingFrame.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackingFrame.swift; sourceTree = "<group>"; };
+		2BAA70A2BE3CEAE16D6B88EE /* VesselSignature.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VesselSignature.swift; sourceTree = "<group>"; };
 		316ECBECEDC8DBAD63809D29 /* PreviewGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewGeometry.swift; sourceTree = "<group>"; };
 		33C2D3349C73C55373D823EE /* LimbusDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LimbusDetector.swift; sourceTree = "<group>"; };
-		3585F258E3E693F43D0FC4A2 /* TurnedEyeWatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TurnedEyeWatch.swift; sourceTree = "<group>"; };
 		397BE0F880381975386B44E6 /* TrackingDiary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackingDiary.swift; sourceTree = "<group>"; };
 		40ECC00B29EA6C6AB1DBC8B0 /* SurgeryFrameReaderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SurgeryFrameReaderTests.swift; sourceTree = "<group>"; };
 		41949379E5195E642F332280 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		45086ED33BFA52EEE41D71A2 /* CameraService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraService.swift; sourceTree = "<group>"; };
+		45FB8CEFC948932E77996B99 /* TiltedEyeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TiltedEyeTests.swift; sourceTree = "<group>"; };
 		4BA8DD8163BBF1FAC31544EA /* DeviationPanelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviationPanelTests.swift; sourceTree = "<group>"; };
+		4EF6FA9ACAF5240ED4101B59 /* EyeRotationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EyeRotationTests.swift; sourceTree = "<group>"; };
+		51D38C4375979E6113B57CA2 /* VesselPlaneFit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VesselPlaneFit.swift; sourceTree = "<group>"; };
 		533B49D201A123AF5AE2A986 /* ToricAlign.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ToricAlign.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		54CAD4538E7A9F9FC8B17D45 /* LimbusReaderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LimbusReaderTests.swift; sourceTree = "<group>"; };
 		5676EB789B9A83FC04AA49E8 /* SyntheticEyeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyntheticEyeView.swift; sourceTree = "<group>"; };
@@ -135,7 +146,6 @@
 		705A9E42D64A9ED835243595 /* CaseStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaseStore.swift; sourceTree = "<group>"; };
 		731C55FA1EB5683009F24483 /* SearchWindowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchWindowTests.swift; sourceTree = "<group>"; };
 		75C7D51EDA8168548B08AF30 /* PlanningView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanningView.swift; sourceTree = "<group>"; };
-		77700F7B0458131994A03352 /* TurnedEyeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TurnedEyeTests.swift; sourceTree = "<group>"; };
 		789C45BB2335FA314DA633AA /* CameraZoomTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraZoomTests.swift; sourceTree = "<group>"; };
 		7A3077F1ACD0960B9B5D26CE /* HandTouchesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandTouchesTests.swift; sourceTree = "<group>"; };
 		80990E7EFAF0BC90635DC7BC /* LimbusTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LimbusTracker.swift; sourceTree = "<group>"; };
@@ -143,6 +153,7 @@
 		860491056628E76246D4E0B4 /* GhostIrisCutoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GhostIrisCutoutTests.swift; sourceTree = "<group>"; };
 		8BD47E6E064EF9D8ACDB72B3 /* ToricAlignApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToricAlignApp.swift; sourceTree = "<group>"; };
 		8C150406C05C8E9E5377A520 /* HandTouches.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandTouches.swift; sourceTree = "<group>"; };
+		8C768165DF85BC4FAE55A124 /* LimbusStretch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LimbusStretch.swift; sourceTree = "<group>"; };
 		95CC13F1E3A09A9CEDB6501E /* GestureDiaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestureDiaryTests.swift; sourceTree = "<group>"; };
 		9A4C98A2B28A03F84AE86E5B /* VesselRegistration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VesselRegistration.swift; sourceTree = "<group>"; };
 		9A4FE717A6A22B48A5499F44 /* AxisMath.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AxisMath.swift; sourceTree = "<group>"; };
@@ -153,11 +164,13 @@
 		AD75A59A8B51836DD3A22AFD /* toques-gravados.csv */ = {isa = PBXFileReference; path = "toques-gravados.csv"; sourceTree = "<group>"; };
 		AE1A934619076F46DB2E90C7 /* SurgeryNoteText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SurgeryNoteText.swift; sourceTree = "<group>"; };
 		AE3DC508D7BAB9617CA82DF7 /* DrawnEye.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrawnEye.swift; sourceTree = "<group>"; };
+		AE56FE887882CF0E232C4BD0 /* EyeRotationTrack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EyeRotationTrack.swift; sourceTree = "<group>"; };
 		B5E92511CC390C1621AEB8E3 /* SurgicalCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SurgicalCase.swift; sourceTree = "<group>"; };
 		B7BADDD78F6F076DBE6E11E8 /* DiagnosticFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticFile.swift; sourceTree = "<group>"; };
 		B80D1887A9DB22EB1C40ADB9 /* Validation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Validation.swift; sourceTree = "<group>"; };
 		BD866C8571EC0BBA09C1DD78 /* KeepScreenAwake.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeepScreenAwake.swift; sourceTree = "<group>"; };
 		BFBDD32DF250BA3E8A9B4A2B /* OverlayHandGestures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayHandGestures.swift; sourceTree = "<group>"; };
+		C014248F48240C5A1D1B7A9E /* SurgeryRotation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SurgeryRotation.swift; sourceTree = "<group>"; };
 		C04296F4ED8CADA71BD603F8 /* LimbusVesselLocatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LimbusVesselLocatorTests.swift; sourceTree = "<group>"; };
 		C1F35EDED926EB99B872F99D /* TrackedPlacementGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackedPlacementGate.swift; sourceTree = "<group>"; };
 		C79082C45F6182F244F51513 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
@@ -171,6 +184,7 @@
 		E43F1BCE64CF7151C78AA97C /* SurgeryNotesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SurgeryNotesTests.swift; sourceTree = "<group>"; };
 		E4E5B0F213C4B3D387741996 /* ReferenceMarkingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReferenceMarkingView.swift; sourceTree = "<group>"; };
 		E6C2B3EF241930405B2E5429 /* ValidationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ValidationTests.swift; sourceTree = "<group>"; };
+		F3556E423774A9DE36724158 /* TiltedEye.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TiltedEye.swift; sourceTree = "<group>"; };
 		F515BF45AA43B9B03B4D5B2E /* LayerFingers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LayerFingers.swift; sourceTree = "<group>"; };
 		F7F893449AD4A08056B3774A /* HandGestureRecognizerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandGestureRecognizerTests.swift; sourceTree = "<group>"; };
 		F8C9DF7A047D0866A64AFCFE /* OverlayHandGesturesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayHandGesturesTests.swift; sourceTree = "<group>"; };
@@ -208,21 +222,23 @@
 				9A4FE717A6A22B48A5499F44 /* AxisMath.swift */,
 				705A9E42D64A9ED835243595 /* CaseStore.swift */,
 				D744FD2F2C4BF768FE341AA6 /* CaseTransfer.swift */,
+				AE56FE887882CF0E232C4BD0 /* EyeRotationTrack.swift */,
 				655A9059D28B675710BE391C /* GestureDiaryLine.swift */,
 				8C150406C05C8E9E5377A520 /* HandTouches.swift */,
 				04384314913921BA145DB4EE /* IncisionGeometry.swift */,
 				F515BF45AA43B9B03B4D5B2E /* LayerFingers.swift */,
+				8C768165DF85BC4FAE55A124 /* LimbusStretch.swift */,
 				1EF463C0F6DBF3FA844DB966 /* LimbusTrackingStatus.swift */,
 				BFBDD32DF250BA3E8A9B4A2B /* OverlayHandGestures.swift */,
 				316ECBECEDC8DBAD63809D29 /* PreviewGeometry.swift */,
 				0B547F521D71504849AFE6E7 /* SurgeryNotes.swift */,
 				AE1A934619076F46DB2E90C7 /* SurgeryNoteText.swift */,
 				0BD2297C451A8CEAA8E2396B /* SurgeryOverlayPlacement.swift */,
+				C014248F48240C5A1D1B7A9E /* SurgeryRotation.swift */,
 				B5E92511CC390C1621AEB8E3 /* SurgicalCase.swift */,
 				C1F35EDED926EB99B872F99D /* TrackedPlacementGate.swift */,
 				CCBC720D70E698E136822627 /* TrackingDiaryLine.swift */,
 				27E4500C2D6E71F5E71E6D5C /* TrackingFrame.swift */,
-				3585F258E3E693F43D0FC4A2 /* TurnedEyeWatch.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -272,6 +288,7 @@
 				1F5C75F3FAEA0FE6B6120630 /* CaseEyeTests.swift */,
 				4BA8DD8163BBF1FAC31544EA /* DeviationPanelTests.swift */,
 				AE3DC508D7BAB9617CA82DF7 /* DrawnEye.swift */,
+				4EF6FA9ACAF5240ED4101B59 /* EyeRotationTests.swift */,
 				A948B01F9CFAF9F8676336A3 /* GestureDiaryLineTests.swift */,
 				95CC13F1E3A09A9CEDB6501E /* GestureDiaryTests.swift */,
 				860491056628E76246D4E0B4 /* GhostIrisCutoutTests.swift */,
@@ -290,8 +307,10 @@
 				E43F1BCE64CF7151C78AA97C /* SurgeryNotesTests.swift */,
 				1D274BC30FF4AD0D9C143AA9 /* SurgeryOverlayPlacementTests.swift */,
 				FED9D781ED5F5B8EA445E41E /* SurgeryOverlayTests.swift */,
+				1DEDC07622FB28FF0FB80B73 /* SurgeryRotationTests.swift */,
+				F3556E423774A9DE36724158 /* TiltedEye.swift */,
+				45FB8CEFC948932E77996B99 /* TiltedEyeTests.swift */,
 				09547D03498DC211C1B72EB4 /* TrackedPlacementGateTests.swift */,
-				77700F7B0458131994A03352 /* TurnedEyeTests.swift */,
 				1A8AD232BDDA0CAAB7CC40B7 /* TwoFingerMotionTests.swift */,
 				E6C2B3EF241930405B2E5429 /* ValidationTests.swift */,
 				162C9D03C2F73B8362962443 /* VesselRegistrationTests.swift */,
@@ -313,7 +332,9 @@
 				D052E0059BF0E808990B40ED /* MotionService.swift */,
 				397BE0F880381975386B44E6 /* TrackingDiary.swift */,
 				B80D1887A9DB22EB1C40ADB9 /* Validation.swift */,
+				51D38C4375979E6113B57CA2 /* VesselPlaneFit.swift */,
 				9A4C98A2B28A03F84AE86E5B /* VesselRegistration.swift */,
+				2BAA70A2BE3CEAE16D6B88EE /* VesselSignature.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -446,6 +467,7 @@
 				EB86E0872847B9C66CA20BBA /* CaseEyeTests.swift in Sources */,
 				767EFF861271D5A5C00583F8 /* DeviationPanelTests.swift in Sources */,
 				9AA74C8DBE14F66B98AA7502 /* DrawnEye.swift in Sources */,
+				3482296A9CCF566CD2499F2C /* EyeRotationTests.swift in Sources */,
 				AC86B7B99B5058F8D1E86314 /* GestureDiaryLineTests.swift in Sources */,
 				B9EE6D104B5B4671D6D3F12D /* GestureDiaryTests.swift in Sources */,
 				4F91493C5FCCD7E786DA6568 /* GhostIrisCutoutTests.swift in Sources */,
@@ -464,8 +486,10 @@
 				C9BF6B932F88B8F56F8DA304 /* SurgeryNotesTests.swift in Sources */,
 				44BE46AF47701D324173F06A /* SurgeryOverlayPlacementTests.swift in Sources */,
 				E8CAAC6EF4E7E663318BA289 /* SurgeryOverlayTests.swift in Sources */,
+				9C2945524C80D722220A55B3 /* SurgeryRotationTests.swift in Sources */,
+				A92FF951DC4D3694EEC20F6F /* TiltedEye.swift in Sources */,
+				6806FBF1A0ADC1AC6B6C9D12 /* TiltedEyeTests.swift in Sources */,
 				C31AC8F574812629617A62DE /* TrackedPlacementGateTests.swift in Sources */,
-				EFCB5154597F1AF950041DE8 /* TurnedEyeTests.swift in Sources */,
 				65B395EB69FFF7E1DB7FB639 /* TwoFingerMotionTests.swift in Sources */,
 				FE82C663924845E244FED51D /* ValidationTests.swift in Sources */,
 				B05751B00FE041059D7B129B /* VesselRegistrationTests.swift in Sources */,
@@ -485,6 +509,7 @@
 				74D9484C8848E00936DB081E /* CaseTransfer.swift in Sources */,
 				F79E538F75C9F809F4A8CA21 /* DeviationPanel.swift in Sources */,
 				5FAF15FC44671A8D16B21E55 /* DiagnosticFile.swift in Sources */,
+				1203A4E21119741D919EA85A /* EyeRotationTrack.swift in Sources */,
 				1B38D6781DED8FA756C08C0F /* GestureDiary.swift in Sources */,
 				E0B6ED31C94275051EBF7B5B /* GestureDiaryLine.swift in Sources */,
 				1C5D2DB7884739AEDB88C6DA /* GhostIrisCutout.swift in Sources */,
@@ -497,6 +522,7 @@
 				766E919460C91AC189707EE8 /* LayerFingers.swift in Sources */,
 				01F902AFA1E791F798E2A23D /* LimbusDetector.swift in Sources */,
 				E464BD8DFD893313EB5FB194 /* LimbusReader.swift in Sources */,
+				9368A67C19A728F30B2F89F6 /* LimbusStretch.swift in Sources */,
 				EFFE2866BBAC02DCC5536A4E /* LimbusTracker.swift in Sources */,
 				4BC5E143B6AC420939AA1CD5 /* LimbusTrackingStatus.swift in Sources */,
 				2AA4ECEC87B0D9050D0C3FB8 /* LimbusVesselLocator.swift in Sources */,
@@ -512,6 +538,7 @@
 				FD9ABCDB1B1621E73FB9A8FB /* SurgeryNoteText.swift in Sources */,
 				D78B95C8243D6193A2749638 /* SurgeryNotes.swift in Sources */,
 				5C3F0A483A718AB9C5E84A96 /* SurgeryOverlayPlacement.swift in Sources */,
+				225EE270B239E821055AFD72 /* SurgeryRotation.swift in Sources */,
 				C9CDBF2AD058A2EA9FB48602 /* SurgeryView.swift in Sources */,
 				06248170B532BEE785E7BA2D /* SurgicalCase.swift in Sources */,
 				0BFB1FB5069DF16DB861F980 /* SyntheticEyeView.swift in Sources */,
@@ -520,9 +547,10 @@
 				3465B2D2BC22872C3F76F9AF /* TrackingDiary.swift in Sources */,
 				B6E0820B7F8912DFBD8229EE /* TrackingDiaryLine.swift in Sources */,
 				60658E12EB112DCC69883A1D /* TrackingFrame.swift in Sources */,
-				6369CEC77E01521AA2F7C454 /* TurnedEyeWatch.swift in Sources */,
 				0256EA1F4856BCF886461891 /* Validation.swift in Sources */,
+				0D24D7B774CD50D2ED916232 /* VesselPlaneFit.swift in Sources */,
 				9A4DEAA2F537C7ECD500730B /* VesselRegistration.swift in Sources */,
+				A13E285C4A5D2660DD381EAC /* VesselSignature.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

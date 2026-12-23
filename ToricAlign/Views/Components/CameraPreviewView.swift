@@ -14,6 +14,8 @@ struct CameraPreviewView: View {
     var simulatedEyeOffset: CGSize = .zero
     /// Pupila do olho simulado, em fração do limbo.
     var simulatedPupilShare = SyntheticEyeView.undilatedPupilShare
+    /// Inclinação do olho simulado, em graus.
+    var simulatedTiltDeg: Double = 0
 
     var body: some View {
         Group {
@@ -21,7 +23,8 @@ struct CameraPreviewView: View {
                 SyntheticEyeView(rotationDeg: simulatedCyclotorsionDeg,
                                  zoom: camera.zoom,
                                  eyeOffset: simulatedEyeOffset,
-                                 pupilShare: simulatedPupilShare)
+                                 pupilShare: simulatedPupilShare,
+                                 tiltDeg: simulatedTiltDeg)
             } else {
                 PreviewLayerView(camera: camera)
             }

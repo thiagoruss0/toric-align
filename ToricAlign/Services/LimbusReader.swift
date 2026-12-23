@@ -7,10 +7,6 @@ struct LimbusReading: Equatable {
     let estimate: LimbusDetector.Estimate?
     /// Semelhança dos vasos com a foto (−1…1). Nil quando não há foto.
     let correlation: Double?
-    /// Os vasos da foto estão em volta do limbo, mas com o olho girado além da
-    /// janela do anel. Só informa quanto falta girar o overlay: não é um círculo
-    /// que o anel possa seguir, e por isso `estimate` fica nil.
-    var turnedEye: VesselMatch?
 }
 
 /// Como a tela de cirurgia acha o limbo em cada quadro.
@@ -30,14 +26,20 @@ enum LimbusReader {
     static let knownSizeRatio = 0.85...1.18
 
     /// `previous` é a estimativa que o rastreio guarda; `wholeFrame` pede para
-    /// a busca pela borda não ficar presa à vizinhança dela.
+    /// a busca não ficar presa ao que já vinha sendo seguido.
     func read(_ frame: TrackingFrame, after previous: LimbusDetector.Estimate?,
               wholeFrame: Bool, ring: RingInFrame) -> LimbusReading {
         switch self {
         case let .byVessels(locator):
             if let previous {
                 let followed = locator.follow(in: frame, from: previous)
-                if followed.estimate != nil { return followed }
+                let provesRotation = followed.estimate?.vesselMatch?.isRotationReliable == true
+                if followed.estimate != nil, provesRotation || !wholeFrame { return followed }
+                // Segue o limbo sem provar o giro: de tempos em tempos procura de
+                // novo, para não ficar preso num giro que é coincidência.
+                let found = locator.find(in: frame, around: ring)
+                let isBetter = found.estimate?.vesselMatch?.isRotationReliable == true
+                return isBetter || followed.estimate == nil ? found : followed
             }
             return locator.find(in: frame, around: ring)
         case let .byEdge(knownRadius):

@@ -12,6 +12,9 @@ struct SyntheticEyeView: View {
     var eyeOffset: CGSize = .zero
     /// Raio da pupila ÷ raio do limbo. Dilatada para a cirurgia passa de 0,6.
     var pupilShare: Double = Self.undilatedPupilShare
+    /// Quanto o olho está inclinado, no sentido de 45° da tela: é para esse lado que o
+    /// limbo encolhe, e é o 0° e o 90° que mais mudam de ângulo.
+    var tiltDeg: Double = 0
 
     nonisolated static let undilatedPupilShare = 0.38
     nonisolated static let dilatedPupilShare = 0.7
@@ -39,6 +42,7 @@ struct SyntheticEyeView: View {
                 // olho a cada passo do zoom, o contrário do que acontece lá.
                 ctx.translateBy(x: center.x + eyeOffset.width * shortSide * zoom,
                                 y: center.y + eyeOffset.height * shortSide * zoom)
+                ctx.concatenate(Self.tilted(byDeg: tiltDeg))
                 // Sinal negativo: rotationDeg positivo = anti-horário na tela,
                 // mesma convenção anatômica do overlay e do registro.
                 ctx.rotate(by: .degrees(-rotationDeg))
@@ -108,10 +112,11 @@ struct SyntheticEyeView: View {
                             rotationDeg: Double = 0,
                             zoom: CGFloat = 1,
                             eyeOffset: CGSize = .zero,
-                            pupilShare: Double = undilatedPupilShare) -> UIImage? {
+                            pupilShare: Double = undilatedPupilShare,
+                            tiltDeg: Double = 0) -> UIImage? {
         let renderer = ImageRenderer(content:
             SyntheticEyeView(rotationDeg: rotationDeg, zoom: zoom, eyeOffset: eyeOffset,
-                             pupilShare: pupilShare)
+                             pupilShare: pupilShare, tiltDeg: tiltDeg)
                 .frame(width: size.width, height: size.height)
         )
         renderer.scale = 1
@@ -125,7 +130,17 @@ extension SyntheticEyeView {
     static let benchShiftRange = -0.15...0.15
     /// Controle "Pupila" do simulador: da fechada à mais dilatada.
     static let benchPupilRange = 0.3...0.8
+    /// Controle "Inclin." do simulador.
+    static let benchTiltRange = 0.0...20.0
     private static let benchVerticalShare = 0.4
+
+    /// Encolhe a imagem no sentido de 45° (com o y para baixo), como se vê um disco
+    /// inclinado.
+    nonisolated static func tilted(byDeg degrees: Double) -> CGAffineTransform {
+        let short = cos(degrees * .pi / 180)
+        return CGAffineTransform(a: (1 + short) / 2, b: (1 - short) / 2,
+                                 c: (1 - short) / 2, d: (1 + short) / 2, tx: 0, ty: 0)
+    }
 
     static func benchOffset(shift: Double) -> CGSize {
         CGSize(width: shift, height: shift * benchVerticalShare)

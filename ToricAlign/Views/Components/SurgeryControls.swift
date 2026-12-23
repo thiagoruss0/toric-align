@@ -9,19 +9,20 @@ extension View {
 
 /// Liga e desliga o rastreio do limbo na cirurgia e diz o que ele está
 /// fazendo: procurando o olho ou à espera de conferência (laranja), seguindo
-/// um olho em movimento (amarelo) ou parado sobre ele (verde). Com o olho girado
-/// além da janela, diz até onde girar o overlay (laranja).
+/// um olho em movimento (amarelo) ou parado sobre ele (verde). Seguindo o limbo
+/// sem saber o giro do olho, pede para conferir o eixo (laranja).
 struct LimbusTrackingToggle: View {
     @Binding var isOn: Bool
     var status: LimbusTrackingStatus
     /// Há foto de referência: o rastreio procura os vasos dela.
     var matchesVessels: Bool
-    /// Giro para perto do qual o overlay tem de ir. Nil quando não falta girar.
-    var turnTo: Double?
+    /// O rastreio está medindo o giro do olho, e o overlay gira com ele.
+    var tracksRotation: Bool
 
     var body: some View {
         Toggle(isOn: $isOn) {
-            Label(status.label(matchesVessels: matchesVessels, turnTo: turnTo), systemImage: "scope")
+            Label(status.label(matchesVessels: matchesVessels, tracksRotation: tracksRotation),
+                  systemImage: "scope")
                 .font(.caption.bold())
         }
         .toggleStyle(.button)
@@ -33,7 +34,7 @@ struct LimbusTrackingToggle: View {
     }
 
     private var tint: Color {
-        if turnTo != nil, status != .off { return .orange }
+        if matchesVessels, !tracksRotation, status.ownsPlacement { return .orange }
         return switch status {
         case .off, .steady: .green
         case .searching, .held: .orange
@@ -90,12 +91,13 @@ struct AcceptHeldCircleButton: View {
     }
 }
 
-/// Só no simulador: gira e desloca o olho sintético, para treinar o registro
+/// Só no simulador: gira, desloca e inclina o olho sintético, para treinar o registro
 /// e dar ao rastreio o que seguir.
 struct SimulatorBenchRow: View {
     @Binding var cyclotorsionDeg: Double
     @Binding var eyeShift: Double
     @Binding var pupilShare: Double
+    @Binding var tiltDeg: Double
 
     /// Passa da janela do rastreio e do Auto (15°), para treinar também esse caso.
     private static let cyclotorsionRange = -30.0...30.0
@@ -126,6 +128,16 @@ struct SimulatorBenchRow: View {
                 Slider(value: $pupilShare, in: SyntheticEyeView.benchPupilRange)
                     .frame(width: 80)
                     .accessibilityIdentifier("sim-pupil-slider")
+            }
+            .controlChip(.purple.opacity(0.4))
+
+            HStack(spacing: 4) {
+                Text("Inclin.").font(.caption2)
+                Slider(value: $tiltDeg, in: SyntheticEyeView.benchTiltRange, step: 1)
+                    .frame(width: 80)
+                    .accessibilityIdentifier("sim-tilt-slider")
+                Text(String(format: "%.0f°", tiltDeg))
+                    .font(.caption2.monospacedDigit())
             }
             .controlChip(.purple.opacity(0.4))
             Spacer()

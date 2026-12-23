@@ -6,7 +6,8 @@ import SwiftUI
 /// os vasos coincidirem — essa rotação absorve a ciclotorção (média ~4°,
 /// até ±12°) e o giro da montagem. O transferidor e o eixo alvo acompanham o
 /// registro. O rastreio do limbo leva o overlay junto quando o paciente move
-/// o olho: posição e tamanho; a rotação continua do cirurgião ou do Auto. A
+/// o olho: posição, tamanho e, quando os vasos provam quanto ele girou, também
+/// a rotação. Sem essa prova a rotação é do cirurgião ou do Auto. A
 /// trava de giroscópio mantém o overlay estável se o iPhone ou o
 /// microscópio girarem (deriva lenta; o alinhamento visual é a verdade).
 struct SurgeryView: View {
@@ -21,22 +22,26 @@ struct SurgeryView: View {
     // do rastreio o leva ou espera o cirurgião. O tamanho de referência vale
     // pela tela inteira, também com o rastreio desligado e religado.
     @State private var placement = SurgeryOverlayPlacement(center: .zero, radius: 150)
-    /// Rotação anatômica aplicada (graus, anti-horário positivo na tela).
-    @State private var regRotation: Double = 0
+    /// Rotação anatômica aplicada, e quem manda nela: o rastreio, quando mede o
+    /// giro do olho; senão, a mão e o Auto.
+    @State private var rotation = SurgeryRotation()
     @State private var centerInitialized = false
 
     // Rastreio do limbo: o overlay acompanha o olho quando o paciente o move.
     // Com o olho travado, posição e tamanho são do rastreio; sem trava (ou
-    // com o rastreio desligado) voltam a ser da mão do cirurgião. O giro é
-    // sempre da mão ou do Auto: o rastreio não mede rotação.
+    // com o rastreio desligado) voltam a ser da mão do cirurgião. O giro também
+    // é do rastreio enquanto os vasos provam quanto o olho girou.
     @StateObject private var tracker = LimbusTracker()
     /// Acha o limbo pelos vasos da foto de referência do caso. Nil sem foto ou
     /// se ela não tem vasos que sirvam: aí o rastreio vai só pela borda.
     @State private var vesselLocator: LimbusVesselLocator?
     /// Leituras seguidas em que os vasos não bateram com a foto.
     @State private var unmatchedReadings = 0
-    /// O olho está girado além do que o overlay compensa? (ver `TurnedEyeWatch`)
-    @State private var turnedEye = TurnedEyeWatch()
+    /// Leituras seguidas em que o limbo é seguido sem se saber o giro do olho.
+    @State private var unprovenRotations = 0
+    /// Se a imagem estava girada 180° na última vez em que o rastreio falou com o
+    /// overlay: um giro grande logo depois do botão é da imagem, e não do olho.
+    @State private var lastSyncTurned180: Bool?
     /// Lembrado entre usos, separado do rastreio da captura.
     @AppStorage("surgeryLimbusTracking") private var trackingEnabled = true
 
@@ -69,6 +74,7 @@ struct SurgeryView: View {
     @State private var simEyeShift: Double = 0
     /// Na cirurgia o paciente está dilatado: é o caso que o rastreio tem de vencer.
     @State private var simPupilShare = SyntheticEyeView.dilatedPupilShare
+    @State private var simTilt: Double = 0
 
     // Registro automático (v2).
     @State private var viewSize: CGSize = .zero
@@ -76,9 +82,6 @@ struct SurgeryView: View {
     /// Recados da cápsula do topo: o resultado, que fica, e os lembretes, que
     /// passam por cima dele por alguns segundos (ver `SurgeryNotes`).
     @State private var notes = SurgeryNotes()
-    /// Último resultado do Auto que foi aceito (aplicado ao overlay). Vai
-    /// para o caso em "Gravar" como covariável da validação.
-    @State private var acceptedAuto: VesselRegistration.Result? = nil
 
     /// Gestos da mão em curso sobre o overlay (ver `OverlayHandGestures`).
     @State private var hand = OverlayHandGestures()
@@ -89,8 +92,11 @@ struct SurgeryView: View {
     private static let ringColor = Color(red: 0.2, green: 0.95, blue: 1.0)
     /// Duração da transição do overlay entre duas leituras do rastreio.
     private static let trackingStepSeconds = 0.1
-    /// Quantas leituras sem os vasos baterem até o app dizer o que fazer (~4 s).
+    /// Quantas leituras sem os vasos baterem até o app dizer o que fazer, e quantas
+    /// seguindo o limbo sem saber o giro. Dão ~4 s nos dois casos: seguindo, as
+    /// leituras vêm umas três vezes mais rápido.
     private static let unmatchedReadingsToWarn = 10
+    private static let unprovenRotationsToWarn = 30
 
     private var referenceImage: UIImage? {
         guard let surgicalCase else { return nil }
@@ -108,7 +114,7 @@ struct SurgeryView: View {
 
     /// Rotação total do overlay (registro manual + compensação de giro).
     private var totalRotation: Double {
-        MotionService.normalizeDeg(regRotation + gyroExtra)
+        MotionService.normalizeDeg(rotation.appliedDeg + gyroExtra)
     }
 
     private var simEyeOffset: CGSize {
@@ -138,7 +144,8 @@ struct SurgeryView: View {
                 CameraPreviewView(camera: camera, flip180: flip180,
                                   simulatedCyclotorsionDeg: simCyclotorsion,
                                   simulatedEyeOffset: simEyeOffset,
-                                  simulatedPupilShare: simPupilShare)
+                                  simulatedPupilShare: simPupilShare,
+                                  simulatedTiltDeg: simTilt)
 
                 overlayStack
 
@@ -200,7 +207,7 @@ struct SurgeryView: View {
             }
             await prepareVesselLocator()
             unmatchedReadings = 0
-            turnedEye = TurnedEyeWatch()
+            unprovenRotations = 0
             await tracker.run(frames: { await currentFrame() }, reader: {
                 let reader = frameReader
                 return { reader.read($0, after: $1, wholeFrame: $2) }
@@ -223,9 +230,11 @@ struct SurgeryView: View {
         }
         .onChange(of: flip180) { _, turned in
             syncWithTracker(in: viewSize, turned180: turned)
-            // A imagem virou e o overlay não: o giro acertado antes e o lado
+            // Com o giro rastreado o overlay vira junto com a imagem. Sem ele, a
+            // imagem virou e o overlay não: o giro acertado antes e o lado
             // da incisão deixam de valer. Com o rastreio o anel volta sozinho
             // para cima do olho, então nada mais na tela denuncia isso.
+            guard !trackerOwnsRotation else { return }
             notes = notes.reminding(.warning(surgicalCase?.incisionAxisDeg == nil
                 ? SurgeryNoteText.turnedImageNote : SurgeryNoteText.turnedImageWithIncisionNote))
         }
@@ -235,7 +244,8 @@ struct SurgeryView: View {
 
     /// SwiftUI gira em sentido horário para ângulos positivos (y para baixo);
     /// nossa convenção anatômica é anti-horária, daí o sinal negativo.
-    private var overlayScreenAngle: Angle { .degrees(-totalRotation) }
+    /// Sem cortar em ±180°, para a transição ir pelo caminho curto.
+    private var overlayScreenAngle: Angle { .degrees(-(rotation.appliedDeg + gyroExtra)) }
 
     @ViewBuilder
     private var overlayStack: some View {
@@ -275,6 +285,7 @@ struct SurgeryView: View {
             }
             .frame(width: w, height: h)
             .opacity(ghostOpacity)
+            .modifier(LimbusStretchEffect(stretch: rotation.stretch, anchor: UnitPoint(x: cx, y: cy)))
             .rotationEffect(overlayScreenAngle, anchor: UnitPoint(x: cx, y: cy))
             .position(x: regCenter.x + (0.5 - cx) * w,
                       y: regCenter.y + (0.5 - cy) * h)
@@ -295,6 +306,7 @@ struct SurgeryView: View {
                           highContrast: true)
         }
         .frame(width: regRadius * 3.4, height: regRadius * 3.4)
+        .modifier(LimbusStretchEffect(stretch: rotation.stretch, anchor: .center))
         .rotationEffect(overlayScreenAngle)
         .position(regCenter)
         .allowsHitTesting(false)
@@ -330,7 +342,7 @@ struct SurgeryView: View {
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
-                Text(String(format: "Rotação (ciclotorção): %+.1f°", totalRotation))
+                Text(rotation.label(totalDeg: totalRotation))
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(abs(totalRotation) > 12 ? .red : .secondary)
                 if let incision = surgicalCase?.incisionAxisDeg {
@@ -400,7 +412,7 @@ struct SurgeryView: View {
                     motion.setTwistBaseline()
                     gyroExtra = 0
                 } else {
-                    regRotation = MotionService.normalizeDeg(regRotation + gyroExtra)
+                    rotation = rotation.absorbingGyro(gyroExtra)
                     gyroExtra = 0
                     motion.clearTwistBaseline()
                 }
@@ -417,7 +429,7 @@ struct SurgeryView: View {
             visualRow
             if camera.isSimulator {
                 SimulatorBenchRow(cyclotorsionDeg: $simCyclotorsion, eyeShift: $simEyeShift,
-                                  pupilShare: $simPupilShare)
+                                  pupilShare: $simPupilShare, tiltDeg: $simTilt)
             }
         }
     }
@@ -437,7 +449,8 @@ struct SurgeryView: View {
             }
 
             LimbusTrackingToggle(isOn: $trackingEnabled, status: trackingStatus,
-                                 matchesVessels: vesselLocator != nil, turnTo: overlayTurnTarget)
+                                 matchesVessels: vesselLocator != nil,
+                                 tracksRotation: rotation.followsEye)
             if trackingStatus == .held {
                 AcceptHeldCircleButton { acceptHeldCircle() }
             }
@@ -535,8 +548,8 @@ struct SurgeryView: View {
 
     private func fineButton(_ label: String, _ delta: Double) -> some View {
         Button {
-            foldGyroIntoManual()
-            regRotation = MotionService.normalizeDeg(regRotation + delta)
+            foldGyroIntoRotation()
+            rotation = rotation.nudged(byDeg: delta)
         } label: {
             Text(label)
                 .font(.caption.bold().monospacedDigit())
@@ -549,24 +562,26 @@ struct SurgeryView: View {
 
     /// Ajuste manual redefine a "verdade": incorpora a compensação atual do
     /// giroscópio e re-zera o baseline (evita dupla contagem e deriva).
-    private func foldGyroIntoManual() {
+    private func foldGyroIntoRotation() {
         guard gyroLocked else { return }
-        regRotation = MotionService.normalizeDeg(regRotation + gyroExtra)
+        rotation = rotation.absorbingGyro(gyroExtra)
         gyroExtra = 0
         motion.setTwistBaseline()
     }
 
     // MARK: rastreio do limbo
 
-    /// Aplica uma posição nova do overlay vinda do rastreio. Quando ele muda
-    /// o círculo de lugar ou de tamanho, a passagem é suave; o recado da
-    /// trava retida entra e sai junto com a retenção.
-    private func apply(_ next: SurgeryOverlayPlacement) {
+    /// Aplica a posição e o giro novos do overlay vindos do rastreio. Quando eles
+    /// mudam, a passagem é suave; o recado da trava retida entra e sai junto com
+    /// a retenção.
+    private func apply(_ next: SurgeryOverlayPlacement, turned nextRotation: SurgeryRotation) {
         if next.isHolding != placement.isHolding {
             showHeldLockNote(next.isHolding)
         }
-        guard next.circle != placement.circle else {
+        guard next.circle != placement.circle || nextRotation.appliedDeg != rotation.appliedDeg
+            || nextRotation.stretch != rotation.stretch else {
             placement = next
+            rotation = nextRotation
             return
         }
         // Um dedo pode estar parado no vidro, com um gesto em curso, enquanto
@@ -574,6 +589,7 @@ struct SurgeryView: View {
         // que o anel não está onde ela o deixou (ver `OverlayHandGestures`).
         withAnimation(.linear(duration: Self.trackingStepSeconds)) {
             placement = next
+            rotation = nextRotation
         }
     }
 
@@ -588,13 +604,30 @@ struct SurgeryView: View {
     /// escala que a referência da porta.
     private func syncWithTracker(in size: CGSize, turned180: Bool) {
         let state = tracker.state
-        apply(placement.afterTrackerReading(
-            state, tracked: trackedLimbus(for: state, in: size, turned180: turned180)))
+        let imageJustTurned = lastSyncTurned180.map { $0 != turned180 } ?? false
+        lastSyncTurned180 = turned180
+        let next = placement.afterTrackerReading(
+            state, tracked: trackedLimbus(for: state, in: size, turned180: turned180))
+        let eye = next.followsLock && trackingEnabled
+            ? state.eyeRotationOnScreen(flip180: turned180) : nil
+        guard let eye else {
+            apply(next, turned: rotation.afterTrackerReading(nil))
+            return
+        }
+        // A medida já inclui o que o aparelho girou: a compensação do giroscópio
+        // recomeça do zero, para não contar duas vezes.
+        foldGyroIntoRotation()
+        let turned = rotation.afterTrackerReading(eye)
+        let turnedBy = abs(turned.appliedDeg - rotation.appliedDeg)
+        if !imageJustTurned, turnedBy > Double(LimbusVesselLocator.rotationWindowDeg) {
+            notes = notes.reminding(.warning(SurgeryNoteText.turnedEyeNote))
+        }
+        apply(next, turned: turned)
     }
 
     /// "Usar círculo": o cirurgião conferiu o círculo retido e é o limbo.
     private func acceptHeldCircle() {
-        apply(placement.acceptingHeldCircle(trackedLimbus))
+        apply(placement.acceptingHeldCircle(trackedLimbus), turned: rotation)
     }
 
     /// O recado da trava retida só vale enquanto ela está retida: sai junto
@@ -622,7 +655,7 @@ struct SurgeryView: View {
     private func simulatedLiveImage(size: CGSize) -> UIImage? {
         SyntheticEyeView.renderImage(size: size, rotationDeg: simCyclotorsion,
                                      zoom: camera.zoom, eyeOffset: simEyeOffset,
-                                     pupilShare: simPupilShare)
+                                     pupilShare: simPupilShare, tiltDeg: simTilt)
     }
 
     /// O que a leitura do próximo quadro precisa saber da tela.
@@ -649,20 +682,17 @@ struct SurgeryView: View {
                                      tookMs: tookMs)
         guard vesselLocator != nil else { return }
         unmatchedReadings = reading.estimate == nil ? unmatchedReadings + 1 : 0
-        let wasTurned = overlayTurnTarget != nil
-        turnedEye = turnedEye.after(reading, ring: ring)
-        if overlayTurnTarget != nil {
-            if !wasTurned { notes = notes.reminding(.warning(SurgeryNoteText.turnedEyeNote)) }
-        } else if unmatchedReadings == Self.unmatchedReadingsToWarn {
+        unprovenRotations = placement.followsLock && !rotation.followsEye ? unprovenRotations + 1 : 0
+        if unmatchedReadings == Self.unmatchedReadingsToWarn {
             notes = notes.reminding(.warning(SurgeryNoteText.unmatchedVesselsNote))
+        } else if unprovenRotations == Self.unprovenRotationsToWarn {
+            notes = notes.reminding(.warning(SurgeryNoteText.unprovenRotationNote))
         }
     }
 
-    /// Para que giro do overlay o olho está apontando, quando está longe demais
-    /// do atual para o rastreio e o Auto procurarem ali. Na imagem girada 180°,
-    /// o quadro está a 180° da tela.
-    private var overlayTurnTarget: Double? {
-        turnedEye.eyeRotationDeg.map { MotionService.normalizeDeg($0 - (flip180 ? 180 : 0)) }
+    /// O eixo é do rastreio: os dedos não o giram, e só os botões finos corrigem.
+    private var trackerOwnsRotation: Bool {
+        trackingStatus.ownsPlacement && rotation.followsEye
     }
 
     /// Quadro mais recente, reduzido, para o rastreio.
@@ -687,16 +717,16 @@ struct SurgeryView: View {
               var current = store.cases.first(where: { $0.id == surgicalCase.id }) else { return }
         current.intraop = IntraopData(
             appliedRotationDeg: totalRotation,
-            autoUsed: acceptedAuto != nil,
-            autoRotationDeg: acceptedAuto.map { MotionService.normalizeDeg($0.rotationDeg) },
-            autoCorrelation: acceptedAuto?.peakCorrelation,
-            autoQuality: acceptedAuto?.quality.rawValue,
+            autoUsed: rotation.proposal != nil,
+            autoRotationDeg: rotation.proposal.map { MotionService.normalizeDeg($0.rotationDeg) },
+            autoCorrelation: rotation.proposal?.correlation,
+            autoQuality: rotation.proposal?.quality.rawValue,
             gyroStabilized: gyroLocked,
             recordedAt: Date())
         store.upsert(current)
         notes = notes.settingResult(.result(String(
             format: "Rotação %+.1f° gravada no caso · %@", totalRotation,
-            acceptedAuto != nil ? "com Auto" : "sem Auto")))
+            rotation.followsEye ? "pelo rastreio" : rotation.proposal != nil ? "com Auto" : "sem Auto")))
     }
 
     // MARK: registro automático (v2)
@@ -715,6 +745,12 @@ struct SurgeryView: View {
     }
 
     private func runAutoRegistration() {
+        // Com o olho seguido a medida já está aplicada a cada leitura: Auto só
+        // tira a correção que o cirurgião tinha posto por cima.
+        guard !trackerOwnsRotation else {
+            goBackToTrackedRotation()
+            return
+        }
         guard !autoBusy, viewSize.width > 0,
               let surgicalCase, let ref = surgicalCase.reference,
               let refUI = store.referenceImage(for: surgicalCase),
@@ -753,6 +789,11 @@ struct SurgeryView: View {
                 liveAngleOffsetDeg: angleOffset)
             await MainActor.run {
                 autoBusy = false
+                // O rastreio assumiu o giro enquanto a conta rodava: vale a dele.
+                guard !trackerOwnsRotation else {
+                    goBackToTrackedRotation()
+                    return
+                }
                 guard let result else {
                     notes = notes.settingResult(.warning("Registro falhou: pouca textura no anel perilímbico — ajuste o círculo no limbo"))
                     return
@@ -768,11 +809,13 @@ struct SurgeryView: View {
                         format: "Confiança baixa (r=%.2f) — mantenha o ajuste manual",
                         result.peakCorrelation)))
                 } else {
-                    foldGyroIntoManual()
+                    foldGyroIntoRotation()
+                    let proposal = SurgeryRotation.Proposal(
+                        rotationDeg: result.rotationDeg, correlation: result.peakCorrelation,
+                        quality: result.quality)
                     withAnimation(.easeInOut(duration: 0.4)) {
-                        regRotation = MotionService.normalizeDeg(result.rotationDeg)
+                        rotation = rotation.applying(proposal)
                     }
-                    acceptedAuto = result
                     notes = notes.settingResult(.result(String(
                         format: "Registro automático: %+.1f° · confiança %@ (r=%.2f)",
                         result.rotationDeg, result.quality.displayName,
@@ -782,12 +825,17 @@ struct SurgeryView: View {
         }
     }
 
+    private func goBackToTrackedRotation() {
+        rotation = rotation.withoutTrim()
+        notes = notes.settingResult(.result(SurgeryNoteText.trackedRotation(deg: totalRotation)))
+    }
+
     // MARK: gestos
 
     /// Um dedo arrasta, a pinça redimensiona, dois dedos giram. Com o olho
-    /// rastreado, mover e redimensionar ficam com o rastreio e só o giro
-    /// responde. Os avisos vêm da camada `HandGestureLayer`, que lê os dedos
-    /// com `HandTouches`; o que cada um faz com o overlay está em
+    /// rastreado, mover e redimensionar ficam com o rastreio, e girar também
+    /// enquanto ele mede o giro. Os avisos vêm da camada `HandGestureLayer`, que
+    /// lê os dedos com `HandTouches`; o que cada um faz com o overlay está em
     /// `OverlayHandGestures`.
     private func handle(_ event: HandGestureEvent) {
         let trackerOwnsPlacement = trackingStatus.ownsPlacement
@@ -820,19 +868,31 @@ struct SurgeryView: View {
         case let .twist(degrees):
             // O giro à mão redefine a "verdade": a compensação do
             // giroscópio entra nele antes de a mão começar a contar.
-            if !hand.isTwisting { foldGyroIntoManual() }
-            let step = hand.twisting(from: regRotation, gestureDeg: degrees)
+            if !hand.isTwisting { foldGyroIntoRotation() }
+            let step = hand.twisting(from: rotation.appliedDeg, gestureDeg: degrees,
+                                     trackerOwnsRotation: trackerOwnsRotation)
             hand = step.hand
-            regRotation = MotionService.normalizeDeg(step.rotationDeg)
+            turnByHand(toDeg: step.rotationDeg)
         case .twistUndone:
-            let step = hand.undoingTwist(from: regRotation)
+            let step = hand.undoingTwist(from: rotation.appliedDeg)
             hand = step.hand
-            regRotation = MotionService.normalizeDeg(step.rotationDeg)
+            turnByHand(toDeg: step.rotationDeg)
         case .twistEnded:
+            if hand.remindsTrackedRotation {
+                notes = notes.reminding(.warning(SurgeryNoteText.trackedRotationHint))
+            }
             hand = hand.afterTwistEnded()
         }
-        GestureDiary.shared.effect(event, radius: placement.radius, rotationDeg: regRotation,
+        GestureDiary.shared.effect(event, radius: placement.radius,
+                                   rotationDeg: MotionService.normalizeDeg(rotation.appliedDeg),
                                    trackerOwnsPlacement: trackerOwnsPlacement)
+    }
+
+    /// Onde os dedos puseram o giro. Se eles não o mudaram, nada acontece: o giro
+    /// continua de quem é.
+    private func turnByHand(toDeg degrees: Double) {
+        guard degrees != rotation.appliedDeg else { return }
+        rotation = rotation.turnedByHand(toDeg: degrees)
     }
 }
 

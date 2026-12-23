@@ -19,9 +19,9 @@ final class SurgeryFrameReaderTests: XCTestCase {
     /// Faz o papel da tela: lê quadros e leva o anel quando a porta deixa.
     private struct Screen {
         let viewSize: CGSize
-        let locator: LimbusVesselLocator?
+        var locator: LimbusVesselLocator?
         var flip180 = false
-        var rotationDeg = 0.0
+        var rotation = SurgeryRotation()
         var tracking = LimbusTrackState()
         var placement: SurgeryOverlayPlacement
 
@@ -29,11 +29,14 @@ final class SurgeryFrameReaderTests: XCTestCase {
             let frame = try XCTUnwrap(TrackingFrame(cgImage: try eye.image(),
                                                     readsVessels: locator != nil))
             let reader = SurgeryFrameReader(locator: locator, placement: placement,
-                                            rotationDeg: rotationDeg, viewSize: viewSize, flip180: flip180)
+                                            rotationDeg: rotation.appliedDeg, viewSize: viewSize,
+                                            flip180: flip180)
             let reading = reader.read(frame, after: tracking.estimate, wholeFrame: wholeFrame)
             tracking = tracking.updated(with: reading.estimate)
             placement = placement.afterTrackerReading(
                 tracking, tracked: tracking.limbusOnScreen(viewSize: viewSize, flip180: flip180))
+            rotation = rotation.afterTrackerReading(
+                placement.followsLock ? tracking.eyeRotationOnScreen(flip180: flip180) : nil)
         }
 
         /// Onde o limbo desenhado aparece na tela.
@@ -90,11 +93,61 @@ final class SurgeryFrameReaderTests: XCTestCase {
     func testTheTurnedImageStillMatchesThePhoto() throws {
         var screen = try screen(withPhoto: true)
         screen.flip180 = true
-        screen.rotationDeg = 4
+        screen.rotation = SurgeryRotation().turnedByHand(toDeg: 4)
         let eye = dilated.with { $0.torsionDeg = 187; $0.centerX = 225; $0.centerY = 170 }
         try screen.read(eye)
         try screen.read(eye)
         assertRing(screen, isOnLimbusOf: eye)
+    }
+
+    /// Na imagem girada o overlay gira para o que se vê na tela, e não para os 187°
+    /// do quadro.
+    func testTheOverlayTurnsWithTheEyeInTheTurnedImage() throws {
+        var screen = try screen(withPhoto: true)
+        screen.flip180 = true
+        let eye = dilated.with { $0.torsionDeg = 187 }
+        for _ in 0..<2 { try screen.read(eye) }
+        XCTAssertTrue(screen.rotation.followsEye)
+        XCTAssertEqual(AxisMath.normalizedRotationDeg(screen.rotation.appliedDeg), 7, accuracy: 0.7)
+    }
+
+    /// O teste do Dr. Thiago de 23/12/2026: overlay em 0°, olho a 25°. O overlay
+    /// tem de ir para o olho sozinho, e continuar com ele quando ele gira.
+    func testTheOverlayTurnsToAnEyeTurnedTwentyFiveDegreesAndStaysWithIt() throws {
+        var screen = try screen(withPhoto: true)
+        var eye = dilated.with { $0.torsionDeg = 25 }
+        for _ in 0..<2 { try screen.read(eye) }
+        XCTAssertTrue(screen.rotation.followsEye)
+        XCTAssertEqual(screen.rotation.appliedDeg, 25, accuracy: 0.7)
+        assertRing(screen, isOnLimbusOf: eye)
+
+        for step in 1...4 {
+            eye.torsionDeg = 25 - Double(step)
+            eye.noiseSeed = UInt64(step)
+            try screen.read(eye, wholeFrame: false)
+        }
+        for _ in 0..<4 { try screen.read(eye, wholeFrame: false) }
+        XCTAssertEqual(screen.rotation.appliedDeg, 21, accuracy: 0.7)
+    }
+
+    /// Pálpebras sobre os vasos: o anel pode seguir o limbo, mas um giro que não
+    /// passou nas provas não mexe no eixo que o cirurgião acertou.
+    func testARotationThatIsNotReliableLeavesTheAxisWithTheSurgeon() throws {
+        var unreliable = 0
+        for person in UInt64(1)...16 {
+            let photo = DrawnEye().with { $0.person = person; $0.lidOverlap = 0.1 }
+            var screen = try screen(withPhoto: true)
+            screen.locator = try XCTUnwrap(LimbusVesselLocator(reference: try photo.image(),
+                                                               circle: photo.limbusCircle))
+            screen.rotation = SurgeryRotation().turnedByHand(toDeg: 3.3)
+            let eye = dilated.with { $0.person = person; $0.lidOverlap = 0.28; $0.torsionDeg = 9 }
+            for _ in 0..<2 { try screen.read(eye) }
+            guard let match = screen.tracking.estimate?.vesselMatch, !match.isRotationReliable else { continue }
+            unreliable += 1
+            XCTAssertFalse(screen.rotation.followsEye, "pessoa \(person)")
+            XCTAssertEqual(screen.rotation.appliedDeg, 3.3, accuracy: 1e-9, "pessoa \(person)")
+        }
+        XCTAssertGreaterThan(unreliable, 0, "o caso tem de acontecer para o teste valer")
     }
 
     /// Vasos que não aparecem: o anel fica exatamente onde o cirurgião o pôs.
